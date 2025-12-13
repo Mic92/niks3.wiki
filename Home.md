@@ -1,1 +1,19 @@
-Welcome to the niks3 wiki!
+# niks3 Wiki
+
+Welcome to the niks3 documentation wiki!
+
+## Documentation
+
+- **[S3 Provider Comparison](S3-Provider-Comparison)** - Detailed pricing and performance comparison of S3-compatible providers
+- **[Setup Guide](Setup-Guide)** - Complete setup instructions for niks3
+- **[Cachix Comparison](Cachix-Comparison)** - Comparing managed Cachix vs self-hosted niks3
+
+## Quick Links
+
+- [Main Repository](https://github.com/Mic92/niks3)
+- [README](https://github.com/Mic92/niks3#readme)
+- [Real-World Deployments](https://github.com/Mic92/niks3#real-world-deployments)
+
+## Contributing
+
+If you have experience with niks3 or tested it with different S3 providers, please contribute your findings by opening a PR or issue!
