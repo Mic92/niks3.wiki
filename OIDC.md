@@ -69,3 +69,4 @@ OIDC works alongside the static API token. The API token is always required for 
 ## CI/CD Integration
 
 - **[GitHub Actions](GitHub-Actions)** - Complete workflow example
+- **[GitLab CI](GitLab-CI)** - Complete pipeline example

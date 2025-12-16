@@ -113,3 +113,7 @@ Instead of downloading the binary:
 ```
 
 This also pushes niks3 itself to the cache, which can speed up future runs.
+
+## Real-World Example
+
+- [numtide/serve-go](https://github.com/numtide/serve-go) - HTTP web server for SPA with niks3 integration

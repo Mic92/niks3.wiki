@@ -7,6 +7,7 @@ Welcome to the niks3 documentation wiki!
 - **[Setup Guide](Setup-Guide)** - Complete setup instructions for niks3
 - **[OIDC](OIDC)** - OIDC authentication for CI/CD systems
 - **[GitHub Actions](GitHub-Actions)** - Using niks3 with GitHub Actions
+- **[GitLab CI](GitLab-CI)** - Using niks3 with GitLab CI
 - **[S3 Provider Comparison](S3-Provider-Comparison)** - Detailed pricing and performance comparison of S3-compatible providers
 - **[Cachix Comparison](Cachix-Comparison)** - Comparing managed Cachix vs self-hosted niks3
 
