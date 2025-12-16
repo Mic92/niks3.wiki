@@ -2,32 +2,25 @@
 
 This guide shows how to push Nix build outputs to niks3 from GitHub Actions using OIDC authentication.
 
-## Server Configuration
+## Server Setup
 
-Configure your niks3 server to accept GitHub Actions OIDC tokens:
+Configure your niks3 server to accept GitHub Actions OIDC tokens. See [OIDC](OIDC) for general configuration.
+
+GitHub Actions provider example:
 
 ```nix
 {
-  services.niks3 = {
-    enable = true;
-    # ... other configuration ...
-
-    oidc.providers = {
-      github = {
-        issuer = "https://token.actions.githubusercontent.com";
-        audience = "https://niks3.example.com";  # Your niks3 server URL
-        boundClaims = {
-          repository_owner = [ "your-org" ];  # Restrict to your GitHub org
-        };
-        # Optional: restrict to specific repos
-        # boundSubject = [ "repo:your-org/*:*" ];
-      };
+  services.niks3.oidc.providers.github = {
+    issuer = "https://token.actions.githubusercontent.com";
+    audience = "https://niks3.example.com";
+    boundClaims = {
+      repository_owner = [ "your-org" ];
     };
   };
 }
 ```
 
-## GitHub Actions Workflow
+## Workflow
 
 ```yaml
 name: Nix Build
@@ -42,7 +35,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      id-token: write  # Required for OIDC token
+      id-token: write  # Required for OIDC
 
     steps:
       - uses: actions/checkout@v4
@@ -75,47 +68,22 @@ jobs:
 
 ## Key Points
 
-### Permissions
+- `id-token: write` permission is required for OIDC
+- The `audience` parameter must match the server configuration
+- The token is masked with `::add-mask::` for security
 
-The workflow requires `id-token: write` permission to request OIDC tokens from GitHub.
+## GitHub Actions Claims
 
-### OIDC Token Request
-
-The token is requested with an `audience` parameter that must match the `audience` configured on the niks3 server:
-
-```bash
-curl -s -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
-  "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=https://niks3.example.com"
-```
-
-### Downloading niks3
-
-The binary is downloaded directly from GitHub releases:
-
-```bash
-curl -fsSL "https://github.com/Mic92/niks3/releases/latest/download/niks3_$(uname -s)_$(uname -m).tar.gz" | tar -xzf -
-```
-
-This automatically selects the correct binary for the runner's OS and architecture.
-
-### Security
-
-- The OIDC token is masked in logs using `::add-mask::`
-- The server validates the token's issuer, audience, and claims
-- Use `boundClaims` to restrict which repositories can push to your cache
-
-## Claim-Based Access Control
-
-GitHub Actions OIDC tokens include claims you can use for access control:
+Use these claims for access control in `boundClaims`:
 
 | Claim | Example | Description |
 |-------|---------|-------------|
 | `repository` | `octo-org/octo-repo` | Full repository name |
 | `repository_owner` | `octo-org` | Organization or user |
 | `ref` | `refs/heads/main` | Git ref that triggered the workflow |
-| `job_workflow_ref` | `octo-org/octo-repo/.github/workflows/build.yml@refs/heads/main` | Workflow file reference |
+| `job_workflow_ref` | `octo-org/octo-repo/.github/workflows/build.yml@refs/heads/main` | Workflow file |
 
-Example restricting to main branch only:
+Example restricting to main branch:
 
 ```nix
 {
@@ -130,9 +98,9 @@ Example restricting to main branch only:
 }
 ```
 
-## Alternative: Using Nix to Get niks3
+## Alternative: Using Nix
 
-Instead of downloading the binary, you can build niks3 via Nix:
+Instead of downloading the binary:
 
 ```yaml
       - name: Push to cache
@@ -144,4 +112,4 @@ Instead of downloading the binary, you can build niks3 via Nix:
             ./result ./niks3
 ```
 
-This approach also pushes niks3 itself to the cache, which can be useful to speed up future runs.
+This also pushes niks3 itself to the cache, which can speed up future runs.
