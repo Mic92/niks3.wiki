@@ -5,6 +5,7 @@ Welcome to the niks3 documentation wiki!
 ## Documentation
 
 - **[Setup Guide](Setup-Guide)** - Complete setup instructions for niks3
+- **[Pinning](Pinning)** - Create named references to protect store paths from garbage collection
 - **[OIDC](OIDC)** - OIDC authentication for CI/CD systems
 - **[GitHub Actions](GitHub-Actions)** - Using niks3 with GitHub Actions
 - **[GitLab CI](GitLab-CI)** - Using niks3 with GitLab CI
