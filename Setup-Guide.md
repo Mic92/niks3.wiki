@@ -53,16 +53,99 @@ For most users, we recommend **Cloudflare R2** as it offers the best combination
 }
 ```
 
-## Generating Signing Keys
+## Generating Secrets
 
-Generate a signing key pair:
+niks3 requires two secrets:
+- **API token**: For authenticating `niks3 push` and `niks3 gc` commands (minimum 36 characters)
+- **Signing key**: For cryptographically signing NAR files
+
+### Using sops-nix (Recommended)
+
+Generate the secrets locally and add them to your sops-encrypted secrets file:
 
 ```bash
-# Generate secret key
-nix key generate-secret --key-name my-cache-1 > /run/secrets/niks3-signing-key
+# Generate API token
+openssl rand -base64 32
 
-# Extract public key
-nix key convert-secret-to-public < /run/secrets/niks3-signing-key
+# Generate signing key
+nix key generate-secret --key-name my-cache-1
+```
+
+Add to your sops secrets file (e.g., `secrets.yaml`):
+
+```yaml
+niks3-api-token: <generated-token>
+niks3-signing-key: "my-cache-1:base64secretkey..."
+niks3-s3-access-key: <your-s3-access-key>
+niks3-s3-secret-key: <your-s3-secret-key>
+```
+
+Configure sops-nix in your NixOS configuration:
+
+```nix
+{
+  sops.secrets.niks3-api-token.owner = "niks3";
+  sops.secrets.niks3-signing-key.owner = "niks3";
+  sops.secrets.niks3-s3-access-key.owner = "niks3";
+  sops.secrets.niks3-s3-secret-key.owner = "niks3";
+
+  services.niks3 = {
+    enable = true;
+    apiTokenFile = config.sops.secrets.niks3-api-token.path;
+    signKeyFiles = [ config.sops.secrets.niks3-signing-key.path ];
+    s3 = {
+      accessKeyFile = config.sops.secrets.niks3-s3-access-key.path;
+      secretKeyFile = config.sops.secrets.niks3-s3-secret-key.path;
+      # ... other s3 config
+    };
+  };
+}
+```
+
+### Without sops-nix
+
+Store secrets in a persistent location with proper permissions:
+
+```bash
+# Create secrets directory
+sudo mkdir -p /var/lib/niks3/secrets
+sudo chown niks3:niks3 /var/lib/niks3/secrets
+sudo chmod 700 /var/lib/niks3/secrets
+
+# Generate and store API token
+openssl rand -base64 32 | sudo tee /var/lib/niks3/secrets/api-token > /dev/null
+sudo chmod 600 /var/lib/niks3/secrets/api-token
+sudo chown niks3:niks3 /var/lib/niks3/secrets/api-token
+
+# Generate and store signing key
+nix key generate-secret --key-name my-cache-1 | sudo tee /var/lib/niks3/secrets/signing-key > /dev/null
+sudo chmod 600 /var/lib/niks3/secrets/signing-key
+sudo chown niks3:niks3 /var/lib/niks3/secrets/signing-key
+```
+
+Reference in your NixOS configuration:
+
+```nix
+{
+  services.niks3 = {
+    enable = true;
+    apiTokenFile = "/var/lib/niks3/secrets/api-token";
+    signKeyFiles = [ "/var/lib/niks3/secrets/signing-key" ];
+    s3 = {
+      accessKeyFile = "/var/lib/niks3/secrets/s3-access-key";
+      secretKeyFile = "/var/lib/niks3/secrets/s3-secret-key";
+      # ... other s3 config
+    };
+  };
+}
+```
+
+### Extracting Public Key
+
+To configure Nix clients to trust your cache, extract the public key:
+
+```bash
+nix key convert-secret-to-public < /path/to/signing-key
 # Output: my-cache-1:base64encodedpublickey...
 ```
 
