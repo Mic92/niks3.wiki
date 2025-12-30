@@ -368,16 +368,15 @@ ghcr.io/mic92/niks3
 
 | Variable | Required | Description |
 |----------|----------|-------------|
+| `NIKS3_DB` | Yes | PostgreSQL connection string |
 | `NIKS3_HTTP_ADDR` | No | Listen address (default: `:5751`) |
 | `NIKS3_S3_ENDPOINT` | Yes | S3 endpoint URL |
 | `NIKS3_S3_BUCKET` | Yes | S3 bucket name |
-| `NIKS3_S3_REGION` | Yes | S3 region |
 | `NIKS3_S3_ACCESS_KEY` | Yes | S3 access key |
 | `NIKS3_S3_SECRET_KEY` | Yes | S3 secret key |
 | `NIKS3_S3_USE_SSL` | No | Use HTTPS for S3 (default: `true`) |
 | `NIKS3_API_TOKEN` | Yes | API authentication token (min 36 chars) |
-| `NIKS3_SIGN_KEYS` | Yes | Comma-separated signing keys |
-| `NIKS3_DATABASE_URL` | Yes | PostgreSQL connection string |
+| `NIKS3_SIGN_KEY_PATHS` | Yes | Colon-separated paths to signing key files |
 
 ### Example: Docker Compose
 
@@ -388,14 +387,15 @@ services:
     ports:
       - "5751:5751"
     environment:
-      NIKS3_DATABASE_URL: postgres://niks3:password@db:5432/niks3?sslmode=disable
+      NIKS3_DB: postgres://niks3:password@db:5432/niks3?sslmode=disable
       NIKS3_S3_ENDPOINT: https://account-id.r2.cloudflarestorage.com
       NIKS3_S3_BUCKET: nix-cache
-      NIKS3_S3_REGION: auto
       NIKS3_S3_ACCESS_KEY: ${S3_ACCESS_KEY}
       NIKS3_S3_SECRET_KEY: ${S3_SECRET_KEY}
       NIKS3_API_TOKEN: ${API_TOKEN}
-      NIKS3_SIGN_KEYS: ${SIGN_KEYS}
+      NIKS3_SIGN_KEY_PATHS: /secrets/signing-key
+    volumes:
+      - ./secrets:/secrets:ro
     depends_on:
       - db
 
@@ -417,14 +417,14 @@ volumes:
 ```bash
 docker run -d \
   -p 5751:5751 \
-  -e NIKS3_DATABASE_URL="postgres://user:pass@host:5432/niks3" \
+  -v ./secrets:/secrets:ro \
+  -e NIKS3_DB="postgres://user:pass@host:5432/niks3" \
   -e NIKS3_S3_ENDPOINT="https://account-id.r2.cloudflarestorage.com" \
   -e NIKS3_S3_BUCKET="nix-cache" \
-  -e NIKS3_S3_REGION="auto" \
   -e NIKS3_S3_ACCESS_KEY="your-access-key" \
   -e NIKS3_S3_SECRET_KEY="your-secret-key" \
   -e NIKS3_API_TOKEN="your-api-token-min-36-chars" \
-  -e NIKS3_SIGN_KEYS="cache-key:base64secretkey..." \
+  -e NIKS3_SIGN_KEY_PATHS="/secrets/signing-key" \
   ghcr.io/mic92/niks3:main
 ```
 
