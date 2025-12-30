@@ -74,6 +74,6 @@ Additional providers with pricing for the same scenario (1TB storage + 10TB egre
 
 **Performance notes**: Only Cloudflare R2, AWS S3, and Backblaze B2 (with Fastly) have been tested in production for binary cache workloads. Other providers are untested and may have performance issues similar to Hetzner.
 
-**Help wanted!** If you test niks3 with any of these providers, please open a PR or issue with your performance results (`.narinfo` lookup latency, download speeds, reliability). Your real-world experience helps the community make informed decisions.
+**Help wanted!** If you test niks3 with any of these providers, please expand this wiki with your performance results (`.narinfo` lookup latency, download speeds, reliability). Your real-world experience helps the community make informed decisions.
 
 **Pricing Sources**: [Wasabi](https://wasabi.com/pricing), [DigitalOcean Spaces](https://docs.digitalocean.com/products/spaces/details/pricing/), [Linode Object Storage](https://www.linode.com/pricing/), [Vultr Object Storage](https://www.vultr.com/pricing/), [OVHcloud](https://www.ovhcloud.com/en/public-cloud/prices/), [Scaleway Storage](https://www.scaleway.com/en/pricing/storage/)
