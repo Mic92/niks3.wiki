@@ -195,6 +195,8 @@ nix copy --from 's3://my-nix-cache?endpoint=http://localhost:9000&region=us-east
 
 Signatures are verified automatically using configured trusted public keys.
 
+> **Tip**: If your S3 bucket is private and you don't want to distribute S3 credentials to clients, enable the [built-in read proxy](Private-S3-Buckets) instead. Clients then use the niks3 server URL as their substituter: `nix copy --from 'http://my-niks3-server:5751' ...`
+
 ### Viewing Build Logs
 
 ```bash
