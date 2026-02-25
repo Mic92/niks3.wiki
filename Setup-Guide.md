@@ -376,6 +376,7 @@ ghcr.io/mic92/niks3
 | `NIKS3_S3_BUCKET` | Yes | S3 bucket name |
 | `NIKS3_S3_ACCESS_KEY` | Yes | S3 access key |
 | `NIKS3_S3_SECRET_KEY` | Yes | S3 secret key |
+| `NIKS3_S3_REGION` | No | S3 region override (e.g., `auto` for R2) |
 | `NIKS3_S3_USE_SSL` | No | Use HTTPS for S3 (default: `true`) |
 | `NIKS3_API_TOKEN` | Yes | API authentication token (min 36 chars) |
 | `NIKS3_SIGN_KEY_PATHS` | Yes | Colon-separated paths to signing key files |
