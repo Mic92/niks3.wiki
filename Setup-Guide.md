@@ -307,7 +307,7 @@ systemctl start niks3-gc.service
 ```nix
 {
   services.niks3.s3 = {
-    endpoint = "https://<account-id>.r2.cloudflarestorage.com";
+    endpoint = "<account-id>.r2.cloudflarestorage.com";
     bucket = "nix-cache";
     region = "auto";  # R2 uses "auto" for region
     useSSL = true;
@@ -391,7 +391,7 @@ services:
       - "5751:5751"
     environment:
       NIKS3_DB: postgres://niks3:password@db:5432/niks3?sslmode=disable
-      NIKS3_S3_ENDPOINT: https://account-id.r2.cloudflarestorage.com
+      NIKS3_S3_ENDPOINT: account-id.r2.cloudflarestorage.com
       NIKS3_S3_BUCKET: nix-cache
       NIKS3_S3_ACCESS_KEY: ${S3_ACCESS_KEY}
       NIKS3_S3_SECRET_KEY: ${S3_SECRET_KEY}
@@ -422,7 +422,7 @@ docker run -d \
   -p 5751:5751 \
   -v ./secrets:/secrets:ro \
   -e NIKS3_DB="postgres://user:pass@host:5432/niks3" \
-  -e NIKS3_S3_ENDPOINT="https://account-id.r2.cloudflarestorage.com" \
+  -e NIKS3_S3_ENDPOINT="account-id.r2.cloudflarestorage.com" \
   -e NIKS3_S3_BUCKET="nix-cache" \
   -e NIKS3_S3_ACCESS_KEY="your-access-key" \
   -e NIKS3_S3_SECRET_KEY="your-secret-key" \
