@@ -4,16 +4,26 @@ niks3 can automatically upload every build to your binary cache using Nix's [pos
 
 ## Architecture
 
-```
-┌──────────────────┐  unix stream + JSON ack   ┌────────────────────────────────┐
-│ niks3-hook send  │ ────────────────────────►  │ niks3-hook serve               │
-│ (post-build-hook)│  ◄──── {"status":"ok"}     │ ┌──────────┐  ┌─────────────┐ │
-└──────────────────┘                            │ │ SQLite    │  │ Upload      │ │
-     called by Nix                              │ │ queue     │──│ worker      │ │
-     after each build                           │ └──────────┘  └─────────────┘ │
-                                                └────────────────────────────────┘
-                                                     started via systemd
-                                                     socket activation
+```mermaid
+flowchart LR
+    nix["Nix build"]
+    send["niks3-hook send<br/><i>(post-build-hook)</i>"]
+    serve["niks3-hook serve"]
+    db[("SQLite<br/>queue")]
+    server["niks3 server"]
+    s3[("S3")]
+
+    nix -- "OUT_PATHS" --> send
+    send -- "unix socket<br/>JSON + ack" --> serve
+    serve -- "enqueue" --> db
+    db -- "fetch batch" --> serve
+    serve -- "upload NAR,<br/>narinfo, logs" --> server
+    server -- "presigned URLs" --> serve
+    serve -- "PUT objects" --> s3
+
+    style send fill:#f5f5f5,stroke:#999
+    style serve fill:#e8f4e8,stroke:#4a4
+    style db fill:#fff3e0,stroke:#f90
 ```
 
 `niks3-hook` is a single binary with two subcommands:
