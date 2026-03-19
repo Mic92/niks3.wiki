@@ -1,6 +1,6 @@
 # Automatic Upload (Post-Build-Hook)
 
-> **Note**: This feature is under active development and not yet merged. See [PR #303](https://github.com/Mic92/niks3/pull/303) for the current status.
+> **Note**: This feature is under active development and not yet merged. See [PR #249](https://github.com/Mic92/niks3/pull/249) for the current status.
 
 niks3 can automatically upload every build to your binary cache using Nix's [post-build-hook](https://nix.dev/manual/nix/latest/command-ref/conf-file.html#conf-post-build-hook) mechanism. Builds are queued in a local SQLite database and uploaded in the background, so the build itself is never blocked.
 
