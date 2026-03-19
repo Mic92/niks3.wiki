@@ -1,0 +1,164 @@
+# Automatic Upload (Post-Build-Hook)
+
+niks3 can automatically upload every build to your binary cache using Nix's [post-build-hook](https://nix.dev/manual/nix/latest/command-ref/conf-file.html#conf-post-build-hook) mechanism. Builds are queued in a local SQLite database and uploaded in the background, so the build itself is never blocked.
+
+## Architecture
+
+```
+┌──────────────────┐  unix stream + JSON ack   ┌────────────────────────────────┐
+│ niks3-hook send  │ ────────────────────────►  │ niks3-hook serve               │
+│ (post-build-hook)│  ◄──── {"status":"ok"}     │ ┌──────────┐  ┌─────────────┐ │
+└──────────────────┘                            │ │ SQLite    │  │ Upload      │ │
+     called by Nix                              │ │ queue     │──│ worker      │ │
+     after each build                           │ └──────────┘  └─────────────┘ │
+                                                └────────────────────────────────┘
+                                                     started via systemd
+                                                     socket activation
+```
+
+`niks3-hook` is a single binary with two subcommands:
+
+- **`niks3-hook send`** — Called by Nix after each build. Connects to a unix socket, sends store paths, waits for an acknowledgement, then exits. Always exits 0 to avoid affecting builds; errors are logged to stderr.
+- **`niks3-hook serve`** — Long-running daemon. Accepts store paths over the unix socket, persists them to a SQLite queue, acknowledges the sender, and uploads to the niks3 server in the background.
+
+## Key properties
+
+- **Crash-safe**: Paths are persisted to SQLite (WAL mode) before acknowledgement. Surviving restarts, the daemon picks up where it left off.
+- **Non-blocking**: The post-build-hook returns as soon as paths are queued — it doesn't wait for the upload to finish.
+- **Deduplicated**: Duplicate paths are silently ignored via primary key constraint.
+- **Backoff on failure**: Upload failures trigger exponential backoff (1s → 2s → ... → 15 min cap), resetting on success. The daemon never exits due to upload errors.
+- **GC-aware**: Paths that were garbage-collected locally between queueing and upload are detected and removed from the queue.
+- **Socket activation**: systemd starts the daemon on the first build and stops it after an idle timeout, avoiding a permanently running service.
+
+## NixOS Module
+
+```nix
+{
+  services.niks3-auto-upload = {
+    enable = true;
+    serverUrl = "https://niks3.example.com";
+    authTokenFile = "/run/secrets/niks3-auth-token";
+  };
+}
+```
+
+This configures:
+- A systemd socket (`niks3-auto-upload.socket`) listening for connections
+- A systemd service (`niks3-auto-upload.service`) that runs `niks3-hook serve`
+- Nix's `post-build-hook` pointing to a wrapper that calls `niks3-hook send`
+
+### Options
+
+| Option | Default | Description |
+|--------|---------|-------------|
+| `enable` | `false` | Enable automatic upload |
+| `package` | `niks3-hook` | The niks3-hook package to use |
+| `serverUrl` | — | URL of the niks3 server (required) |
+| `authTokenFile` | — | Path to file containing the auth token (required) |
+| `socketPath` | `/run/niks3/upload-to-cache.sock` | Unix socket path |
+| `batchSize` | `50` | Paths per upload batch |
+| `idleExitTimeout` | `60` | Seconds of idle time before the daemon exits (0 to disable) |
+| `maxConcurrentUploads` | `30` | Maximum concurrent NAR uploads |
+| `verifyS3Integrity` | `false` | Verify S3 objects exist before skipping upload |
+| `debug` | `false` | Enable debug logging |
+
+### Secrets
+
+The auth token file should contain the same API token used by `niks3 push`. Use a runtime path from your secrets manager:
+
+```nix
+{
+  # With sops-nix
+  sops.secrets.niks3-auth-token = {};
+  services.niks3-auto-upload.authTokenFile = config.sops.secrets.niks3-auth-token.path;
+}
+```
+
+## Manual setup (without NixOS module)
+
+### 1. Start the daemon
+
+```bash
+niks3-hook serve \
+  --server-url https://niks3.example.com \
+  --auth-token-path /path/to/token \
+  --socket /run/niks3/upload-to-cache.sock \
+  --db-path /var/lib/niks3-hook/upload-queue.db
+```
+
+### 2. Configure the post-build-hook
+
+Create a script:
+
+```bash
+#!/bin/sh
+exec niks3-hook send --socket /run/niks3/upload-to-cache.sock
+```
+
+Add to `nix.conf`:
+
+```
+post-build-hook = /path/to/script
+```
+
+The hook reads the `OUT_PATHS` environment variable (set by Nix) to know which paths to upload.
+
+## Monitoring
+
+The daemon logs to stderr (captured by systemd journal):
+
+```bash
+# Follow the daemon logs
+journalctl -fu niks3-auto-upload.service
+
+# Check socket status
+systemctl status niks3-auto-upload.socket
+
+# Check if the daemon is running or idle-exited
+systemctl status niks3-auto-upload.service
+```
+
+The daemon periodically logs queue status when paths are pending:
+
+```
+INFO Upload queue status pending=42
+INFO Uploading batch count=50
+INFO Upload complete. (1.234s)
+```
+
+## Troubleshooting
+
+### Builds show "niks3-hook send: connecting to socket: ..." in stderr
+
+The daemon isn't running. Check that the socket is active:
+
+```bash
+systemctl status niks3-auto-upload.socket
+```
+
+If the socket exists but the service keeps crashing, check the journal:
+
+```bash
+journalctl -u niks3-auto-upload.service --no-pager -n 50
+```
+
+### Paths aren't being uploaded
+
+Check the queue database:
+
+```bash
+sqlite3 /var/lib/niks3-hook/upload-queue.db 'SELECT COUNT(*) FROM upload_queue'
+```
+
+If the count is growing, the upload worker may be in backoff due to server errors. Check the logs for upload failures.
+
+### Clearing the queue
+
+If you need to discard all pending uploads:
+
+```bash
+systemctl stop niks3-auto-upload.service
+sqlite3 /var/lib/niks3-hook/upload-queue.db 'DELETE FROM upload_queue'
+```
+
+The daemon will pick up new paths normally on the next build.

@@ -5,6 +5,7 @@ Welcome to the niks3 documentation wiki!
 ## Documentation
 
 - **[Setup Guide](Setup-Guide)** - Complete setup instructions for niks3
+- **[Auto-Upload](Auto-Upload)** - Automatic uploads via post-build-hook with persistent queue
 - **[Pinning](Pinning)** - Create named references to protect store paths from garbage collection
 - **[OIDC](OIDC)** - OIDC authentication for CI/CD systems
 - **[GitHub Actions](GitHub-Actions)** - Using niks3 with GitHub Actions
