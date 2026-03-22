@@ -65,12 +65,12 @@ Additional providers with pricing for the same scenario (1TB storage + 10TB egre
 | Provider | Monthly Cost | Notes |
 |----------|--------------|-------|
 | **OVH Standard 3-AZ** | €14 (~$15) | Zero egress fees, multi-AZ resiliency. European provider. Untested for binary cache performance. |
+| **OVH High Performance** | $20 | Zero egress fees, single AZ. High-performance tier with better IOPS. |
 | **Wasabi** | $7* | **Not suitable**: "Free egress" only if egress ≤ storage. Binary caches violate this (10TB egress > 1TB storage). Would likely be rejected or charged penalty fees. |
 | **Vultr Object Storage** | $108 | $18 base (1TB+1TB) + $90 egress overage. Includes 2TB free egress account-wide. |
 | **DigitalOcean Spaces** | $110 | $5 base (250GB+1TB) + $15 storage + $90 egress. Built-in CDN included. |
 | **Linode Object Storage** | $110 | $5 base (250GB+1TB) + $15 storage + $90 egress. Now owned by Akamai. |
 | **Scaleway Object Storage** | €114 (~$120) | €15 storage + €99 egress (75GB free). Multi-AZ available. European provider. |
-| **OVH High Performance** | $189 | $39 storage + $150 egress. High-performance tier with better IOPS. |
 
 **Performance notes**: Only Cloudflare R2, AWS S3, and Backblaze B2 (with Fastly) have been tested in production for binary cache workloads. Other providers are untested and may have performance issues similar to Hetzner.
 
