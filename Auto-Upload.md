@@ -134,7 +134,6 @@ The daemon periodically logs queue status when paths are pending:
 ```
 INFO Upload queue status pending=42
 INFO Uploading batch count=50
-INFO Upload complete. (1.234s)
 ```
 
 ## Troubleshooting
