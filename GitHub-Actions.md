@@ -1,12 +1,16 @@
 # Using niks3 with GitHub Actions
 
-This guide shows how to push Nix build outputs to niks3 from GitHub Actions using OIDC authentication.
+The recommended way to push Nix build outputs from GitHub Actions is the
+[`Mic92/niks3-action`](https://github.com/Mic92/niks3-action) action. It
+configures the substituter, registers a `post-build-hook` so each derivation
+is uploaded as soon as it finishes building, and drains the upload queue in a
+post-job step. Intermediate derivations are cached even when the build later
+fails or the job is cancelled. Authentication uses GitHub OIDC — no secrets.
 
 ## Server Setup
 
-Configure your niks3 server to accept GitHub Actions OIDC tokens. See [OIDC](OIDC) for general configuration.
-
-GitHub Actions provider example:
+Configure your niks3 server to accept GitHub Actions OIDC tokens. See
+[OIDC](OIDC) for general configuration.
 
 ```nix
 {
@@ -20,59 +24,42 @@ GitHub Actions provider example:
 }
 ```
 
+The action fetches the substituter URL, public keys, and OIDC audience from
+the server's `/api/cache-config` endpoint, so the workflow only needs the
+server URL.
+
 ## Workflow
 
 ```yaml
 name: Nix Build
-
 on:
   push:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+  id-token: write   # Required for OIDC
+
 jobs:
   build:
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      id-token: write  # Required for OIDC
-
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: cachix/install-nix-action@v31
+      - uses: actions/checkout@v5
+      - uses: NixOS/nix-installer-action@main
+      - uses: Mic92/niks3-action@v1
         with:
-          extra_nix_config: |
-            extra-substituters = https://cache.example.com
-            extra-trusted-public-keys = my-cache-1:base64encodedpublickey...
-
-      - name: Get OIDC token
-        id: oidc
-        run: |
-          token=$(curl -s -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
-            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=https://niks3.example.com" | jq -r '.value')
-          echo "::add-mask::$token"
-          echo "token=$token" >> "$GITHUB_OUTPUT"
-
-      - name: Build
-        run: nix build --log-format bar-with-logs
-
-      - name: Push to cache
-        run: |
-          curl -fsSL "https://github.com/Mic92/niks3/releases/latest/download/niks3_$(uname -s)_$(uname -m).tar.gz" | tar -xzf -
-          ./niks3 push \
-            --server-url https://niks3.example.com \
-            --auth-token "${{ steps.oidc.outputs.token }}" \
-            ./result
+          server-url: https://niks3.example.com
+      - run: nix build .#foo
 ```
 
-## Key Points
+See the [action README](https://github.com/Mic92/niks3-action#readme) for the
+full input reference.
 
-- `id-token: write` permission is required for OIDC
-- The `audience` parameter must match the server configuration
-- The token is masked with `::add-mask::` for security
+Fork PRs, and jobs without `id-token: write`, still get the substituter
+configured — they just don't upload.
 
-## GitHub Actions Claims
+## Restricting access with bound claims
 
 Use these claims for access control in `boundClaims`:
 
@@ -83,7 +70,7 @@ Use these claims for access control in `boundClaims`:
 | `ref` | `refs/heads/main` | Git ref that triggered the workflow |
 | `job_workflow_ref` | `octo-org/octo-repo/.github/workflows/build.yml@refs/heads/main` | Workflow file |
 
-Example restricting to main branch:
+Example restricting to the main branch of one org:
 
 ```nix
 {
@@ -98,22 +85,30 @@ Example restricting to main branch:
 }
 ```
 
-## Alternative: Using Nix
+## Manual setup
 
-Instead of downloading the binary:
+If you'd rather not use the action — for example to push only a specific
+build output rather than every derivation — you can call `niks3 push`
+directly with the OIDC token:
 
 ```yaml
+      - name: Get OIDC token
+        id: oidc
+        run: |
+          token=$(curl -s -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=https://niks3.example.com" | jq -r '.value')
+          echo "::add-mask::$token"
+          echo "token=$token" >> "$GITHUB_OUTPUT"
+
       - name: Push to cache
         run: |
-          nix build -o niks3 github:Mic92/niks3
-          niks3/bin/niks3 push \
+          curl -fsSL "https://github.com/Mic92/niks3/releases/latest/download/niks3_$(uname -s)_$(uname -m).tar.gz" | tar -xzf -
+          ./niks3 push \
             --server-url https://niks3.example.com \
             --auth-token "${{ steps.oidc.outputs.token }}" \
-            ./result ./niks3
+            ./result
 ```
-
-This also pushes niks3 itself to the cache, which can speed up future runs.
 
 ## Real-World Example
 
-- [numtide/serve-go](https://github.com/numtide/serve-go) - HTTP web server for SPA with niks3 integration
+- [numtide/serve-go](https://github.com/numtide/serve-go) — HTTP web server for SPA with niks3 integration
