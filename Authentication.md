@@ -96,11 +96,48 @@ that take longer than 5 minutes to upload no longer fail with 401.
 
 (adapt the JSON shape with a small wrapper if needed.)
 
+## mTLS client certificates
+
+If the niks3 server sits behind a reverse proxy that verifies client
+certificates, the certificate is the credential and no bearer token is
+required. Pass the cert and skip the auth flags entirely:
+
+```sh
+niks3 push --server-url https://niks3.example.com \
+  --client-cert /etc/niks3/client.pem \
+  --client-key  /etc/niks3/client.key \
+  --ca-cert     /etc/niks3/ca.pem \
+  ./result
+```
+
+Server side, the proxy must set a header to `SUCCESS` after verifying the
+cert and the server must be told to trust it via `--mtls-proxy-header`.
+With the NixOS module:
+
+```nix
+services.niks3.nginx = {
+  enable = true;
+  domain = "niks3.example.com";
+  mtls = {
+    enable = true;
+    clientCAFile = "/etc/niks3/client-ca.pem";
+    # require = true;  # `optional` (default) lets bearer-token auth coexist
+  };
+};
+```
+
+This configures nginx with `ssl_verify_client` and sets
+`X-SSL-Client-Verify` on proxied requests. niks3 trusts that header only
+because `--mtls-proxy-header` opts in. **Never enable it without a proxy in
+front that overrides the header on every request** — otherwise any client can
+fake `X-SSL-Client-Verify: SUCCESS`.
+
 ## Server side
 
-The server itself does not use these flags; it validates incoming bearer
-tokens against its API token (`--api-token-path`) or its OIDC providers
-(`--oidc-config`). See [OIDC](OIDC) for the server-side configuration.
+The server validates incoming bearer tokens against its API token
+(`--api-token-path`), its OIDC providers (`--oidc-config`), or accepts a
+verified mTLS client cert via `--mtls-proxy-header` (above). See
+[OIDC](OIDC) for OIDC provider configuration.
 
 [aws]: https://docs.aws.amazon.com/cli/latest/userguide/cli-configure-sourcing-external.html
 [k8s]: https://kubernetes.io/docs/reference/access-authn-authz/authentication/#client-go-credential-plugins
