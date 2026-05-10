@@ -124,8 +124,8 @@ appending `tls-certificate` and `tls-private-key` to the substituter URL
 substituters = https://cache.example.com?tls-certificate=/path/to/client.crt&tls-private-key=/path/to/client.key
 ```
 
-> **Note:** mTLS is currently only supported by `niks3-hook serve`, not by
-> `niks3 push` or `niks3 gc`.
+`niks3 push` and `niks3 gc` also accept `--client-cert`, `--client-key`, and
+`--ca-cert`.
 
 ## Manual setup (without NixOS module)
 
