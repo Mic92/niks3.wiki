@@ -9,6 +9,7 @@ Welcome to the niks3 documentation wiki!
 - **[Auto-Upload](Auto-Upload)** - Automatic uploads via post-build-hook with persistent queue
 - **[Pinning](Pinning)** - Create named references to protect store paths from garbage collection
 - **[OIDC](OIDC)** - OIDC authentication for CI/CD systems
+- **[mTLS](mTLS)** - Client certificate authentication via reverse proxy
 - **[GitHub Actions](GitHub-Actions)** - Using niks3 with GitHub Actions
 - **[GitLab CI](GitLab-CI)** - Using niks3 with GitLab CI
 - **[Private S3 Buckets](Private-S3-Buckets)** - Built-in read proxy for serving a private S3 bucket
