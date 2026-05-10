@@ -72,6 +72,10 @@ This configures:
 | `maxConcurrentUploads` | `30` | Maximum concurrent NAR uploads |
 | `verifyS3Integrity` | `false` | Verify S3 objects exist before skipping upload |
 | `debug` | `false` | Enable debug logging |
+| `mtls.enable` | `false` | Enable mTLS client authentication |
+| `mtls.clientCert` | — | Path to client certificate (required if `mtls.enable`) |
+| `mtls.clientKey` | — | Path to client private key (required if `mtls.enable`) |
+| `mtls.caCert` | `null` | CA certificate for server verification (optional) |
 
 ### Secrets
 
@@ -85,6 +89,44 @@ The auth token file should contain the same API token used by `niks3 push`. Use 
 }
 ```
 
+### mTLS
+
+If the niks3 server sits behind an mTLS-terminating reverse proxy (e.g.
+nginx with `ssl_verify_client on`), `niks3-hook` can present a client
+certificate. This can be combined with, or used instead of, the bearer-token
+auth.
+
+```nix
+{
+  services.niks3-auto-upload = {
+    enable = true;
+    serverUrl = "https://niks3.example.com";
+    authTokenFile = config.sops.secrets.niks3-auth-token.path;
+    mtls = {
+      enable = true;
+      clientCert = config.sops.secrets."niks3/client.crt".path;
+      clientKey = config.sops.secrets."niks3/client.key".path;
+      # Optional: pin a custom CA instead of the system trust store.
+      caCert = config.sops.secrets."niks3/ca.crt".path;
+    };
+  };
+}
+```
+
+Like `authTokenFile`, the certificate paths must be runtime paths (sops-nix,
+agenix, etc.), not Nix store paths — keys would otherwise be world-readable.
+
+Nix can use the same client certificate when fetching from the cache by
+appending `tls-certificate` and `tls-private-key` to the substituter URL
+(requires Nix ≥ 2.34):
+
+```
+substituters = https://cache.example.com?tls-certificate=/path/to/client.crt&tls-private-key=/path/to/client.key
+```
+
+> **Note:** mTLS is currently only supported by `niks3-hook serve`, not by
+> `niks3 push` or `niks3 gc`.
+
 ## Manual setup (without NixOS module)
 
 ### 1. Start the daemon
@@ -95,6 +137,17 @@ niks3-hook serve \
   --auth-token-path /path/to/token \
   --socket /run/niks3/upload-to-cache.sock \
   --db-path /var/lib/niks3-hook/upload-queue.db
+```
+
+For mTLS, add `--client-cert`, `--client-key`, and optionally `--ca-cert`:
+
+```bash
+niks3-hook serve \
+  --server-url https://niks3.example.com \
+  --auth-token-path /path/to/token \
+  --client-cert /path/to/client.crt \
+  --client-key /path/to/client.key \
+  --ca-cert /path/to/ca.crt
 ```
 
 ### 2. Configure the post-build-hook
