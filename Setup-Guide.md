@@ -174,6 +174,9 @@ export NIKS3_AUTH_TOKEN_FILE=/path/to/token-file
 niks3 push /nix/store/...-package-name
 ```
 
+See [Authentication](Authentication) for short-lived token refresh via
+`--auth-token-script` (OIDC, vault, AWS STS).
+
 The push operation uploads:
 
 - NAR (compressed with zstd)
