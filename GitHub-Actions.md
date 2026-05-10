@@ -85,30 +85,6 @@ Example restricting to the main branch of one org:
 }
 ```
 
-## Manual setup
-
-If you'd rather not use the action — for example to push only a specific
-build output rather than every derivation — you can call `niks3 push`
-directly with the OIDC token:
-
-```yaml
-      - name: Get OIDC token
-        id: oidc
-        run: |
-          token=$(curl -s -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
-            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=https://niks3.example.com" | jq -r '.value')
-          echo "::add-mask::$token"
-          echo "token=$token" >> "$GITHUB_OUTPUT"
-
-      - name: Push to cache
-        run: |
-          curl -fsSL "https://github.com/Mic92/niks3/releases/latest/download/niks3_$(uname -s)_$(uname -m).tar.gz" | tar -xzf -
-          ./niks3 push \
-            --server-url https://niks3.example.com \
-            --auth-token "${{ steps.oidc.outputs.token }}" \
-            ./result
-```
-
 ## Real-World Example
 
 - [numtide/serve-go](https://github.com/numtide/serve-go) — HTTP web server for SPA with niks3 integration
