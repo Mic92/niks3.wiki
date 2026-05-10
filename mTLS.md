@@ -21,11 +21,17 @@ niks3 push --server-url https://niks3.example.com \
 the server. The `niks3-hook serve` daemon takes the same flags.
 
 For Nix to *read* from the cache through a vhost that requires a client
-cert (`require = true` below), set the cert in `nix.conf`:
+cert (`require = true` below), pass the certificate on the substituter
+URL (requires Nix ≥ 2.34):
 
-```ini
-ssl-cert-file = /etc/niks3/client.pem
-ssl-key-file = /etc/niks3/client.key
+```nix
+nix.settings = {
+  substituters = [
+    "https://niks3.example.com?tls-certificate=/etc/niks3/client.pem&tls-private-key=/etc/niks3/client.key"
+  ];
+  # If using a private CA, point ssl-cert-file at the CA bundle:
+  # ssl-cert-file = "/etc/niks3/ca.pem";
+};
 ```
 
 ## Server
