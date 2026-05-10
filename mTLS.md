@@ -30,16 +30,30 @@ ssl-key-file = /etc/niks3/client.key
 
 ## Server
 
-niks3 itself doesn't terminate TLS — a reverse proxy does, verifies the
-client cert, and signals the result via headers. niks3 trusts those headers
-because `--mtls-proxy-header` opts in.
+There are two ways for the server to learn the verified client cert:
 
-| Flag | Default | Description |
-|---|---|---|
-| `--mtls-proxy-header` | (off) | Header set to `SUCCESS` by the proxy after verifying the client cert |
-| `--mtls-subject-header` | `X-SSL-Client-Dn` | Header carrying the verified cert's subject DN |
-| `--mtls-bound-subject` | (any) | Restrict *write* auth to certs whose subject DN matches this glob; repeatable |
-| `--mtls-bound-subject-read` | (public) | Gate the read proxy behind mTLS for matching cert DNs; repeatable. Empty = public reads |
+### Native TLS termination
+
+The server can terminate TLS itself and verify client certs directly:
+
+```sh
+niks3-server \
+  --tls-cert /etc/niks3/server.pem \
+  --tls-key /etc/niks3/server.key \
+  --tls-client-ca /etc/niks3/client-ca.pem \
+  --mtls-bound-subject 'CN=ci-runner-*' \
+  ...
+```
+
+This is simpler and safer (no header trust) but you give up nginx's ACME,
+HTTP/2, and rate-limiting features. Best for internal deployments behind
+a firewall.
+
+### Behind a reverse proxy
+
+When a reverse proxy terminates TLS, it verifies the client cert and
+signals the result via headers. niks3 trusts those headers because
+`--mtls-proxy-header` opts in.
 
 ```sh
 niks3-server \
@@ -52,6 +66,19 @@ niks3-server \
 > that **overrides the header on every request** — including requests where
 > verification failed or no cert was presented. Otherwise any client can
 > fake `X-SSL-Client-Verify: SUCCESS` and bypass auth entirely.
+
+### Flags
+
+| Flag | Default | Description |
+|---|---|---|
+| `--tls-cert` / `--tls-key` | (off) | Terminate TLS in the server instead of a proxy |
+| `--tls-client-ca` | (off) | CA bundle for native mTLS client verification |
+| `--mtls-proxy-header` | (off) | Header set to `SUCCESS` by the proxy after verifying the client cert |
+| `--mtls-subject-header` | `X-SSL-Client-Dn` | Header carrying the verified cert's subject DN |
+| `--mtls-bound-subject` | (any) | Restrict *write* auth to certs whose subject DN matches this glob; repeatable |
+| `--mtls-bound-subject-read` | (public) | Gate the read proxy behind mTLS for matching cert DNs; repeatable. Empty = public reads |
+
+`--tls-client-ca` and `--mtls-proxy-header` are mutually exclusive.
 
 ## NixOS module
 
