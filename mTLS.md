@@ -80,6 +80,11 @@ niks3-server \
 
 `--tls-client-ca` and `--mtls-proxy-header` are mutually exclusive.
 
+> **Subject DN format:** native TLS and nginx (≥1.11.6) both emit RFC 4514
+> DNs, e.g. `CN=ci-runner-1,O=Acme`. Older nginx or the `_legacy` variable
+> uses OpenSSL's slash format. Run with `--debug` to see the exact string
+> the server matches against, or use a glob like `*CN=ci-runner*`.
+
 ## NixOS module
 
 ```nix
