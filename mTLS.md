@@ -38,7 +38,8 @@ because `--mtls-proxy-header` opts in.
 |---|---|---|
 | `--mtls-proxy-header` | (off) | Header set to `SUCCESS` by the proxy after verifying the client cert |
 | `--mtls-subject-header` | `X-SSL-Client-Dn` | Header carrying the verified cert's subject DN |
-| `--mtls-bound-subject` | (any) | Restrict to certs whose subject DN matches this glob; repeatable |
+| `--mtls-bound-subject` | (any) | Restrict *write* auth to certs whose subject DN matches this glob; repeatable |
+| `--mtls-bound-subject-read` | (public) | Gate the read proxy behind mTLS for matching cert DNs; repeatable. Empty = public reads |
 
 ```sh
 niks3-server \
@@ -62,6 +63,7 @@ services.niks3.nginx = {
     enable = true;
     clientCAFile = "/etc/niks3/client-ca.pem";
     boundSubjects = [ "CN=ci-runner-*" ];
+    # boundSubjectsRead = [ "CN=*,O=Acme" ];  # gate reads too (private cache)
     # require = true;  # `optional` (default) lets bearer-token auth coexist
   };
 };
@@ -76,6 +78,17 @@ With `require = false` (the default, nginx `ssl_verify_client optional`),
 clients without a cert can still authenticate with a bearer token.
 With `require = true`, every TLS connection — including Nix substituter
 reads — must present a cert.
+
+### Private read proxy
+
+By default the read proxy is public: Nix substituters present no
+credentials and the cache contents are integrity-signed. Set
+`boundSubjectsRead` to gate reads behind mTLS — useful for caches that
+must not leak which derivations exist.
+
+The write and read allowlists are independent: a CI runner cert can be
+allowed to push but not browse, or vice versa. Setting `boundSubjectsRead`
+implies `require = true` since every read must present a cert.
 
 ## When to use mTLS vs OIDC
 
