@@ -1,6 +1,6 @@
 # Pinning Store Paths
 
-> **Available since:** niks3 1.7.0 ([#155](https://github.com/Mic92/niks3/pull/155)).
+> **Available since:** niks3 1.7.0.
 
 Pins are named, persistent references to store paths that protect closures from garbage collection. They work similarly to [Cachix pins](https://docs.cachix.org/pins).
 
