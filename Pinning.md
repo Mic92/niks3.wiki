@@ -1,6 +1,6 @@
 # Pinning Store Paths
 
-> **Note:** This feature is currently a [pull request (#155)](https://github.com/Mic92/niks3/pull/155) and not yet merged.
+> **Available since:** niks3 1.7.0 ([#155](https://github.com/Mic92/niks3/pull/155)).
 
 Pins are named, persistent references to store paths that protect closures from garbage collection. They work similarly to [Cachix pins](https://docs.cachix.org/pins).
 
@@ -104,6 +104,12 @@ Output:
 ```
 myapp
 myservice
+```
+
+For machine-readable output, use `--json`:
+
+```bash
+niks3 pins list --json
 ```
 
 ### Delete a Pin
