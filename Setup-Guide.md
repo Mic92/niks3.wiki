@@ -44,6 +44,11 @@ For most users, we recommend **Cloudflare R2** as it offers the best combination
     # Generates a landing page with usage instructions and public keys
     # cacheUrl = "https://cache.example.com";
 
+    # Public niks3 server URL (optional). Set when the cache and niks3 server
+    # are on different origins (e.g. reads from S3/CDN at cacheUrl), so the
+    # landing page can fetch stats from ${serverUrl}/api/cache-stats.
+    # serverUrl = "https://niks3.example.com";
+
     # Nginx reverse proxy (optional)
     nginx = {
       enable = true;
