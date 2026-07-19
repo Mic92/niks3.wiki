@@ -49,6 +49,11 @@ For most users, we recommend **Cloudflare R2** as it offers the best combination
     # landing page can fetch stats from ${serverUrl}/api/cache-stats.
     # serverUrl = "https://niks3.example.com";
 
+    # Maximum uncompressed NAR size accepted for upload (optional).
+    # Clients skip closures containing larger store paths (e.g. multi-GB VM
+    # images). Advertised via /api/cache-config. Unset means unlimited.
+    # maxNarSize = "2G";
+
     # Nginx reverse proxy (optional)
     nginx = {
       enable = true;
@@ -188,6 +193,11 @@ The push operation uploads:
 - Signed narinfo
 - Build logs (if available)
 - Realisation info for content-addressed derivations
+
+If the server sets `--max-nar-size` (`services.niks3.maxNarSize`), the client
+skips any closure containing a store path whose uncompressed NAR exceeds the
+limit. It logs a warning and exits successfully, so pushes and the
+[auto-upload hook](Auto-Upload) are unaffected.
 
 ### Pulling from Cache
 
