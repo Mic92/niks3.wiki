@@ -39,12 +39,16 @@ flowchart LR
 - **Deduplicated**: Duplicate paths are silently ignored via primary key constraint.
 - **Backoff on failure**: Upload failures trigger exponential backoff (1s → 2s → ... → 15 min cap), resetting on success. The daemon never exits due to upload errors.
 - **GC-aware**: Paths that were garbage-collected locally between queueing and upload are detected and removed from the queue.
-- **Socket activation**: systemd starts the daemon on the first build and stops it after an idle timeout, avoiding a permanently running service.
+- **Socket activation** (NixOS): systemd starts the daemon on the first build and stops it after an idle timeout, avoiding a permanently running service. On Darwin, launchd keeps the daemon running instead.
+
+Modules are provided for both NixOS and nix-darwin. Both expose the same `services.niks3-auto-upload` options.
 
 ## NixOS Module
 
 ```nix
 {
+  imports = [ niks3.nixosModules.niks3-auto-upload ];
+
   services.niks3-auto-upload = {
     enable = true;
     serverUrl = "https://niks3.example.com";
@@ -58,7 +62,34 @@ This configures:
 - A systemd service (`niks3-auto-upload.service`) that runs `niks3-hook serve`
 - Nix's `post-build-hook` pointing to a wrapper that calls `niks3-hook send`
 
-### Options
+## Darwin Module (nix-darwin)
+
+```nix
+{
+  imports = [ niks3.darwinModules.niks3-auto-upload ];
+
+  services.niks3-auto-upload = {
+    enable = true;
+    serverUrl = "https://niks3.example.com";
+    authTokenFile = "/run/secrets/niks3-auth-token";
+  };
+}
+```
+
+This configures:
+- A launchd daemon (`niks3-auto-upload`) that runs `niks3-hook serve` (RunAtLoad + KeepAlive)
+- Nix's `post-build-hook` pointing to a wrapper that calls `niks3-hook send`
+
+Differences from NixOS:
+
+- No socket activation: launchd keeps the daemon running, so `idleExitTimeout` defaults to `0`.
+- The socket defaults to `/var/lib/niks3-hook/upload-to-cache.sock` (state dir created by the daemon) instead of `/run/niks3/`.
+- Logs go to `/var/log/niks3-auto-upload.log` and `/var/log/niks3-auto-upload.err` instead of the journal.
+- The auth token and mTLS key files must be readable by root (the daemon runs as root).
+
+## Options
+
+Shared by both modules unless noted.
 
 | Option | Default | Description |
 |--------|---------|-------------|
@@ -66,9 +97,9 @@ This configures:
 | `package` | `niks3-hook` | The niks3-hook package to use |
 | `serverUrl` | — | URL of the niks3 server (required) |
 | `authTokenFile` | — | Path to file containing the auth token (required) |
-| `socketPath` | `/run/niks3/upload-to-cache.sock` | Unix socket path |
+| `socketPath` | `/run/niks3/upload-to-cache.sock` (NixOS), `/var/lib/niks3-hook/upload-to-cache.sock` (Darwin) | Unix socket path |
 | `batchSize` | `50` | Paths per upload batch |
-| `idleExitTimeout` | `60` | Seconds of idle time before the daemon exits (0 to disable) |
+| `idleExitTimeout` | `60` (NixOS), `0` (Darwin) | Seconds of idle time before the daemon exits (0 to disable) |
 | `maxConcurrentUploads` | `30` | Maximum concurrent NAR uploads |
 | `verifyS3Integrity` | `false` | Verify S3 objects exist before skipping upload |
 | `debug` | `false` | Enable debug logging |
@@ -77,7 +108,7 @@ This configures:
 | `mtls.clientKey` | — | Path to client private key (required if `mtls.enable`) |
 | `mtls.caCert` | `null` | CA certificate for server verification (optional) |
 
-### Secrets
+## Secrets
 
 The auth token file should contain the same API token used by `niks3 push`. Use a runtime path from your secrets manager:
 
@@ -89,7 +120,7 @@ The auth token file should contain the same API token used by `niks3 push`. Use 
 }
 ```
 
-### mTLS
+## mTLS
 
 If the niks3 server sits behind an mTLS-terminating reverse proxy (e.g.
 nginx with `ssl_verify_client on`), `niks3-hook` can present a client
@@ -169,7 +200,9 @@ The hook reads the `OUT_PATHS` environment variable (set by Nix) to know which p
 
 ## Monitoring
 
-The daemon logs to stderr (captured by systemd journal):
+The daemon logs to stderr.
+
+On NixOS (systemd journal):
 
 ```bash
 # Follow the daemon logs
@@ -180,6 +213,16 @@ systemctl status niks3-auto-upload.socket
 
 # Check if the daemon is running or idle-exited
 systemctl status niks3-auto-upload.service
+```
+
+On Darwin:
+
+```bash
+# Follow the daemon logs
+tail -f /var/log/niks3-auto-upload.err
+
+# Check the daemon status
+sudo launchctl print system/org.nixos.niks3-auto-upload
 ```
 
 The daemon periodically logs queue status when paths are pending:
@@ -193,7 +236,9 @@ INFO Uploading batch count=50
 
 ### Builds show "niks3-hook send: connecting to socket: ..." in stderr
 
-The daemon isn't running. Check that the socket is active:
+The daemon isn't running.
+
+On NixOS, check that the socket is active:
 
 ```bash
 systemctl status niks3-auto-upload.socket
@@ -203,6 +248,13 @@ If the socket exists but the service keeps crashing, check the journal:
 
 ```bash
 journalctl -u niks3-auto-upload.service --no-pager -n 50
+```
+
+On Darwin, check the daemon and its error log:
+
+```bash
+sudo launchctl print system/org.nixos.niks3-auto-upload
+tail -n 50 /var/log/niks3-auto-upload.err
 ```
 
 ### Paths aren't being uploaded
@@ -217,10 +269,11 @@ If the count is growing, the upload worker may be in backoff due to server error
 
 ### Clearing the queue
 
-If you need to discard all pending uploads:
+If you need to discard all pending uploads, stop the daemon
+(`systemctl stop niks3-auto-upload.service` on NixOS,
+`sudo launchctl bootout system/org.nixos.niks3-auto-upload` on Darwin), then:
 
 ```bash
-systemctl stop niks3-auto-upload.service
 sqlite3 /var/lib/niks3-hook/upload-queue.db 'DELETE FROM upload_queue'
 ```
 
