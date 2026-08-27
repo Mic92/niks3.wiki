@@ -8,7 +8,7 @@ niks3 is stateless. Multiple replicas are fine.
 ## Install
 
 ```console
-helm install niks3 ./deploy/helm/niks3 -n niks3 --create-namespace -f values.yaml
+helm install niks3 oci://ghcr.io/mic92/charts/niks3 -n niks3 --create-namespace -f values.yaml
 ```
 
 ```yaml
@@ -37,7 +37,8 @@ ingress:
       paths: [{ path: /, pathType: Prefix }]
 ```
 
-`helm show values ./deploy/helm/niks3` lists everything else.
+`helm show values oci://ghcr.io/mic92/charts/niks3` lists everything else.
+On OpenShift set `podSecurityContext.runAsUser: null` and `runAsGroup: null` so the SCC can assign a UID.
 
 ## Postgres
 
