@@ -27,6 +27,17 @@ Create a JSON configuration file:
 - `audience`: Expected audience claim - typically your niks3 server URL (required)
 - `bound_claims`: Claims that must match (optional, supports glob patterns with `*` and `?`)
 - `bound_subject`: Subject patterns that must match (optional, supports glob patterns)
+- `scopes`: What matching tokens may do: `read` (gated read proxy), `write` (upload, pin create/list), `admin` (GC, pin delete, closure cleanup). Default `["write"]`.
+- `rules`: List of `{bound_claims, bound_subject, scopes}`; a token gets the union of scopes of all matching rules. Use instead of the top-level `bound_*`/`scopes` when different subjects need different permissions:
+
+  ```json
+  "rules": [
+    {"bound_subject": ["repo:myorg/*:ref:refs/heads/main"], "scopes": ["write"]},
+    {"bound_subject": ["repo:myorg/infra:*"], "scopes": ["write", "admin"]}
+  ]
+  ```
+- `ca_file`: PEM CA bundle for fetching discovery/JWKS from issuers behind a private CA (optional, see [Kubernetes](Kubernetes))
+- `bearer_token_file`: token sent when fetching discovery/JWKS, for issuers that require authentication (optional)
 
 ## Server Configuration
 
@@ -34,7 +45,7 @@ Create a JSON configuration file:
 niks3-server --api-token-path /path/to/token --oidc-config /path/to/oidc.json
 ```
 
-OIDC works alongside the static API token. The API token is always required for GC and admin operations.
+OIDC works alongside the static API token, which has all scopes. `write` and `admin` imply `read`. Once any provider grants `read`, the read proxy requires authentication.
 
 ## NixOS Module
 
@@ -52,6 +63,7 @@ OIDC works alongside the static API token. The API token is always required for 
           repository_owner = [ "myorg" ];
         };
         boundSubject = [ "repo:myorg/*:*" ];
+        # scopes = [ "write" ]; or rules = [ { boundSubject = [ ... ]; scopes = [ ... ]; } ];
       };
     };
   };

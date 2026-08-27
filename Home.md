@@ -12,6 +12,7 @@ Welcome to the niks3 documentation wiki!
 - **[mTLS](mTLS)** - Client certificate authentication via reverse proxy
 - **[GitHub Actions](GitHub-Actions)** - Using niks3 with GitHub Actions
 - **[GitLab CI](GitLab-CI)** - Using niks3 with GitLab CI
+- **[Kubernetes](Kubernetes)** - Helm chart, Postgres/S3 wiring, pushing from pods via service account tokens
 - **[Private S3 Buckets](Private-S3-Buckets)** - Built-in read proxy for serving a private S3 bucket
 - **[Monitoring](Monitoring)** - Prometheus metrics exposed at `/metrics`
 - **[S3 Provider Comparison](S3-Provider-Comparison)** - Detailed pricing and performance comparison of S3-compatible providers
