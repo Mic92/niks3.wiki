@@ -28,7 +28,7 @@ Create a JSON configuration file:
 - `bound_claims`: Claims that must match (optional, supports glob patterns with `*` and `?`)
 - `bound_subject`: Subject patterns that must match (optional, supports glob patterns)
 - `scopes`: What matching tokens may do: `read` (gated read proxy), `write` (upload, pin create/list), `admin` (GC, pin delete, closure cleanup). Default `["write"]`.
-- `rules`: List of `{bound_claims, bound_subject, scopes}`; a token gets the union of scopes of all matching rules. Use instead of the top-level `bound_*`/`scopes` when different subjects need different permissions:
+- `rules`: List of `{bound_claims, bound_subject, scopes}`. A token gets the union of scopes of all matching rules. Use instead of the top-level `bound_*`/`scopes` when different subjects need different permissions:
 
   ```json
   "rules": [

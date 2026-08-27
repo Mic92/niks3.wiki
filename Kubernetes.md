@@ -3,7 +3,7 @@
 Helm chart: [`deploy/helm/niks3`](https://github.com/Mic92/niks3/tree/main/deploy/helm/niks3).
 Image: `ghcr.io/mic92/niks3` (amd64/arm64, contains `niks3-server` and `niks3`).
 
-niks3 is stateless; multiple replicas are fine.
+niks3 is stateless. Multiple replicas are fine.
 
 ## Install
 
@@ -45,7 +45,7 @@ One connection string, mounted from a Secret as `NIKS3_DB_FILE`. Migrations
 run on startup.
 
 - CloudNativePG: `database.existingSecret: <cluster>-app` (key `uri` is the default).
-- RDS / Cloud SQL: put the DSN in a Secret; for IAM auth run the vendor proxy
+- RDS / Cloud SQL: put the DSN in a Secret. For IAM auth run the vendor proxy
   as sidecar and point at `localhost`.
 - `database.url` inline for quick tests.
 - With neither set, the server uses `PGHOST`/`PGUSER`/... from `extraEnv`.
@@ -59,7 +59,7 @@ Secret with `access-key` / `secret-key`. In-cluster MinIO/Garage:
 ## Probes, metrics, GC
 
 - `/healthz` liveness, `/readyz` readiness (503 while Postgres is down)
-- `/metrics` Prometheus; `metrics.serviceMonitor.enabled` for prometheus-operator
+- `/metrics` for Prometheus. `metrics.serviceMonitor.enabled` adds a ServiceMonitor
 - GC is a CronJob (`gc.schedule`, `gc.olderThan`, `gc.failedUploadsOlderThan`)
 
 ## Pushing from pods
@@ -72,7 +72,7 @@ auth:
   workloadIdentity:
     enabled: true
     allowedServiceAccounts: ["ci:builder", "ci:nix-*"]
-    scopes: [write]   # add admin for GC/pin deletion; see OIDC for per-subject rules via auth.oidcProviders
+    scopes: [write]   # add admin for GC/pin deletion. Per-subject rules: see OIDC, via auth.oidcProviders
     # issuer must equal: kubectl get --raw /.well-known/openid-configuration | jq -r .issuer
 ```
 
