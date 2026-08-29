@@ -57,9 +57,9 @@ run on startup.
 Secret with `access-key` / `secret-key`.
 
 Clients upload straight to S3 via presigned URLs, so the S3 host must be
-reachable from wherever `niks3 push` runs. For in-cluster MinIO/Garage, let the
+reachable from wherever `niks3 push` runs. For in-cluster S3 (RustFS, Garage, MinIO), let the
 server use the Service and presign against the public route:
-`endpoint: minio.minio.svc:9000`, `useSSL: false`, `bucketLookup: path`,
+`endpoint: rustfs.rustfs.svc:9000`, `useSSL: false`, `bucketLookup: path`,
 `publicURL: https://s3.example.com`.
 
 ## Probes, metrics, GC
