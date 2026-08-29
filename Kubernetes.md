@@ -54,8 +54,13 @@ run on startup.
 ## S3
 
 `s3.useIAM: true` for IRSA / Pod Identity / GKE Workload Identity, otherwise a
-Secret with `access-key` / `secret-key`. In-cluster MinIO/Garage:
-`endpoint: minio.minio.svc:9000`, `useSSL: false`, `bucketLookup: path`.
+Secret with `access-key` / `secret-key`.
+
+Clients upload straight to S3 via presigned URLs, so the S3 host must be
+reachable from wherever `niks3 push` runs. For in-cluster MinIO/Garage, let the
+server use the Service and presign against the public route:
+`endpoint: minio.minio.svc:9000`, `useSSL: false`, `bucketLookup: path`,
+`publicURL: https://s3.example.com`.
 
 ## Probes, metrics, GC
 
