@@ -79,7 +79,6 @@ auth:
     enabled: true
     allowedServiceAccounts: ["ci:builder", "ci:nix-*"]
     scopes: [write]   # add admin for GC/pin deletion. Per-subject rules: see OIDC, via auth.oidcProviders
-    # issuer must equal: kubectl get --raw /.well-known/openid-configuration | jq -r .issuer
 ```
 
 Builder pod:
@@ -104,8 +103,10 @@ spec:
 `niks3 push ./result` then authenticates as `system:serviceaccount:ci:builder`.
 Outside a pod: `kubectl -n ci create token builder --audience niks3`.
 
-Under the hood this is an [OIDC](OIDC) provider with `bound_subject` plus
-`ca_file` / `bearer_token_file` pointing at the pod's service account mount,
-because the API server serves JWKS behind the cluster CA to authenticated
-clients only. `auth.oidcProviders` adds further providers (GitHub, GitLab) to
+Under the hood this is an [OIDC](OIDC) provider with `bound_subject`,
+`ca_file` / `bearer_token_file` pointing at the pod's service account mount
+and `jwks_url` set to `https://kubernetes.default.svc/openid/v1/jwks`. The
+issuer is read from the `iss` claim of niks3's own service account token, so
+it matches on any distribution (kubeadm, EKS, GKE, AKS, ...). Set
+`workloadIdentity.issuer` only to override that. `auth.oidcProviders` adds further providers (GitHub, GitLab) to
 the same config.

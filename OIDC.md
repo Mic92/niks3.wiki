@@ -23,7 +23,7 @@ Create a JSON configuration file:
 
 **Options:**
 
-- `issuer`: OIDC provider URL (required)
+- `issuer`: OIDC provider URL (required unless `bearer_token_file` is set)
 - `audience`: Expected audience claim - typically your niks3 server URL (required)
 - `bound_claims`: Claims that must match (optional, supports glob patterns with `*` and `?`)
 - `bound_subject`: Subject patterns that must match (optional, supports glob patterns)
@@ -37,7 +37,8 @@ Create a JSON configuration file:
   ]
   ```
 - `ca_file`: PEM CA bundle for fetching discovery/JWKS from issuers behind a private CA (optional, see [Kubernetes](Kubernetes))
-- `bearer_token_file`: token sent when fetching discovery/JWKS, for issuers that require authentication (optional)
+- `bearer_token_file`: token sent when fetching discovery/JWKS, for issuers that require authentication (optional). When `issuer` is empty it is taken from this token's `iss` claim.
+- `jwks_url`: fetch signing keys from here and skip discovery (optional, e.g. `https://kubernetes.default.svc/openid/v1/jwks`)
 
 ## Server Configuration
 
