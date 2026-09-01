@@ -12,6 +12,7 @@ These providers have been tested in production for binary cache workloads:
 | **Backblaze B2** | ✅ Good | ⚠️ Workaround | ✅ Required | $0.006/GB | First 3× storage free, then $0.01/GB (or **$0 with Cloudflare**) | Very affordable storage. Requires CDN for Content-Encoding headers. Zero egress via [Bandwidth Alliance](#cloudflare-bandwidth-alliance). See [clan-infra config](https://git.clan.lol/clan/clan-infra/src/branch/main/modules/terranix/cache-new.nix). |
 | **Hetzner Object Storage** | ❌ Poor | ✅ Native | ⚠️ Doesn't help | €4.99/mo (1TB) | 1TB included, then €1.00/TB | **Not recommended**: 10s+ response times for `.narinfo` lookups persist even with CDN. |
 | **AWS S3** | ✅ Excellent | ✅ Native | ❌ Optional | $0.023/GB | $0.09/GB | Enterprise-grade, extensive features. Higher egress costs make it expensive for binary caches. Can use CloudFront CDN. |
+| **Wasabi** | ✅ Good | ✅ Native | ✅ Required | $0.008/GB (Min 1TB) | Free if egress less than storage (or **$0 with Cloudflare**) | Has a minimum charge of 1TB ($7.99) a month. Objects are charged for a minimum of 3 months. Zero egress via [Bandwidth Alliance](#cloudflare-bandwidth-alliance). |
 
 ## Pricing Analysis for Binary Cache Workloads
 
@@ -38,7 +39,7 @@ Nix binary caches compress files with zstd (`.narinfo`, `.nar.zst`, `.ls`, build
 
 The [Bandwidth Alliance](https://www.cloudflare.com/bandwidth-alliance/) is a partnership between Cloudflare and various cloud providers that eliminates egress fees when Cloudflare is used as a reverse proxy.
 
-**S3-compatible providers with zero egress via Bandwidth Alliance**: Backblaze B2, DigitalOcean Spaces, Linode Object Storage, Scaleway Object Storage.
+**S3-compatible providers with zero egress via Bandwidth Alliance**: Backblaze B2, DigitalOcean Spaces, Linode Object Storage, Scaleway Object Storage, Wasabi.
 
 **Not in the alliance**: AWS S3.
 
@@ -66,7 +67,6 @@ Additional providers with pricing for the same scenario (1TB storage + 10TB egre
 |----------|--------------|-------|
 | **OVH Standard 3-AZ** | €14 (~$15) | Zero egress fees, multi-AZ resiliency. European provider. Untested for binary cache performance. |
 | **OVH High Performance** | $20 | Zero egress fees, single AZ. High-performance tier with better IOPS. |
-| **Wasabi** | $7* | **Not suitable**: "Free egress" only if egress ≤ storage. Binary caches violate this (10TB egress > 1TB storage). Would likely be rejected or charged penalty fees. |
 | **Vultr Object Storage** | $108 | $18 base (1TB+1TB) + $90 egress overage. Includes 2TB free egress account-wide. |
 | **DigitalOcean Spaces** | $110 | $5 base (250GB+1TB) + $15 storage + $90 egress. Built-in CDN included. |
 | **Linode Object Storage** | $110 | $5 base (250GB+1TB) + $15 storage + $90 egress. Now owned by Akamai. |
