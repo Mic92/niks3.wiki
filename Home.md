@@ -8,6 +8,7 @@ Welcome to the niks3 documentation wiki!
 - **[Authentication](Authentication)** - Client-side token sources: file, script, and OIDC refresh
 - **[Auto-Upload](Auto-Upload)** - Automatic uploads via post-build-hook with persistent queue
 - **[Pinning](Pinning)** - Create named references to protect store paths from garbage collection
+- **[Build Farm](Build-Farm)** - Streaming `push --stdin` and build claims for several builders sharing the cache
 - **[OIDC](OIDC)** - OIDC authentication for CI/CD systems
 - **[mTLS](mTLS)** - Client certificate authentication via reverse proxy
 - **[GitHub Actions](GitHub-Actions)** - Using niks3 with GitHub Actions
