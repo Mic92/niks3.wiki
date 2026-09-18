@@ -1,27 +1,4 @@
-# Streaming push and build claims
-
-## Streaming push
-
-`niks3 push --stdin` reads store paths line by line, pushes them in
-batches as they arrive (`--batch-size`, `--parallel-pushes`) and writes
-one JSON line per path to stdout:
-
-```
-{"path":"/nix/store/…","status":"ok"}
-{"path":"/nix/store/…","status":"error","message":"…"}
-```
-
-A line that is itself JSON is a request and is pushed as one unit, all or
-nothing, with its `id` echoed in every result:
-
-```
-{"id":7,"paths":["/nix/store/…-foo","/nix/store/…-foo-dev"],"claim_token":42}
-```
-
-Closures the cache already has are skipped without walking them locally
-(`POST /api/objects/present`).
-
-## Build claims
+# Build claims
 
 For several builders sharing one cache. Before building, a worker opens
 
@@ -36,8 +13,8 @@ they finish), `hb` (keep-alive). A holder that disappears for three
 heartbeats loses the claim to the next waiter. Re-sending the token
 re-enters a held claim after a reconnect.
 
-The holder publishes the outputs with the token (`claim_token` on the
-request line above or on `POST /api/pending_closures/{id}/complete`),
+The holder publishes the outputs with the token (`claim_token` on a
+[`push --stdin`](Streaming-Push) request line or on `POST /api/pending_closures/{id}/complete`),
 which commits and releases atomically. A superseded token gets `409` /
 status `stale` and publishes nothing. `POST /api/builds/fail
 {"claim_token":N,"kind":"…"}` releases without a result and tells
