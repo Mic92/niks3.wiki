@@ -1,10 +1,26 @@
 # OIDC Authentication
 
-niks3 supports OIDC authentication for CI/CD systems like GitHub Actions and GitLab CI, allowing secure token-based authentication without static secrets.
+CI systems such as GitHub Actions, GitLab CI or Kubernetes can authenticate to niks3 with short-lived OIDC tokens instead of a static secret. The server verifies the token's signature against the issuer, checks its claims against your configuration, and grants a set of scopes.
 
-## Configuration File
+```bash
+niks3-server --api-token-path /path/to/token --oidc-config /path/to/oidc.json
+```
 
-Create a JSON configuration file:
+The static API token keeps working and always has all scopes.
+
+## Scopes
+
+| Scope   | Allows                                          |
+|---------|-------------------------------------------------|
+| `read`  | Fetching through the read proxy                 |
+| `write` | Uploading, creating/moving pins, listing pins   |
+| `admin` | Garbage collection, deleting pins, closure cleanup |
+
+`write` and `admin` imply `read`. The read proxy is public until some provider grants `read`; from then on it requires authentication.
+
+## Minimal configuration
+
+One provider, one set of conditions, default scope `write`:
 
 ```json
 {
@@ -12,74 +28,77 @@ Create a JSON configuration file:
     "github": {
       "issuer": "https://token.actions.githubusercontent.com",
       "audience": "https://niks3.example.com",
-      "bound_claims": {
-        "repository_owner": ["myorg"]
-      },
+      "bound_claims": { "repository_owner": ["myorg"] },
       "bound_subject": ["repo:myorg/*:*"]
     }
   }
 }
 ```
 
-**Options:**
+A token is accepted when its `aud` equals `audience`, every claim in `bound_claims` matches one of the listed values, and `sub` matches one of `bound_subject`. All patterns support `*` and `?` globs.
 
-- `issuer`: OIDC provider URL (required unless `bearer_token_file` is set)
-- `audience`: Expected audience claim - typically your niks3 server URL (required)
-- `bound_claims`: Claims that must match (optional, supports glob patterns with `*` and `?`)
-- `bound_subject`: Subject patterns that must match (optional, supports glob patterns)
-- `scopes`: What matching tokens may do: `read` (gated read proxy), `write` (upload, pin create/list), `admin` (GC, pin delete, closure cleanup). Default `["write"]`.
-- `rules`: List of `{bound_claims, bound_subject, scopes}`. A token gets the union of scopes of all matching rules. Use instead of the top-level `bound_*`/`scopes` when different subjects need different permissions:
+## Rules: different permissions per subject
 
-  ```json
-  "rules": [
-    {"bound_subject": ["repo:myorg/*:ref:refs/heads/main"], "scopes": ["write"]},
-    {"bound_subject": ["repo:myorg/infra:*"], "scopes": ["write", "admin"]}
-  ]
-  ```
-- `ca_file`: PEM CA bundle for fetching discovery/JWKS from issuers behind a private CA (optional, see [Kubernetes](Kubernetes))
-- `bearer_token_file`: token sent when fetching discovery/JWKS, for issuers that require authentication (optional). When `issuer` is empty it is taken from this token's `iss` claim.
-- `jwks_url`: fetch signing keys from here and skip discovery (optional, e.g. `https://kubernetes.default.svc/openid/v1/jwks`)
+When subjects of the same issuer need different permissions, replace the top-level `bound_claims`/`bound_subject`/`scopes`/`pins` with a list of `rules`. A token receives the union of all rules it matches.
 
-## Server Configuration
-
-```bash
-niks3-server --api-token-path /path/to/token --oidc-config /path/to/oidc.json
-```
-
-OIDC works alongside the static API token, which has all scopes. `write` and `admin` imply `read`. Once any provider grants `read`, the read proxy requires authentication.
-
-## NixOS Module
-
-```nix
+```json
 {
-  services.niks3 = {
-    enable = true;
-    # ... other configuration ...
-
-    oidc.providers = {
-      github = {
-        issuer = "https://token.actions.githubusercontent.com";
-        audience = "https://niks3.example.com";
-        boundClaims = {
-          repository_owner = [ "myorg" ];
-        };
-        boundSubject = [ "repo:myorg/*:*" ];
-        # scopes = [ "write" ]; or rules = [ { boundSubject = [ ... ]; scopes = [ ... ]; } ];
-      };
-    };
-  };
+  "providers": {
+    "github": {
+      "issuer": "https://token.actions.githubusercontent.com",
+      "audience": "https://niks3.example.com",
+      "rules": [
+        { "bound_subject": ["repo:myorg/*:ref:refs/heads/main"], "scopes": ["write"] },
+        { "bound_subject": ["repo:myorg/infra:ref:refs/heads/main"], "scopes": ["write"], "pins": ["worker-*"] },
+        { "bound_subject": ["repo:myorg/infra:*"], "scopes": ["write", "admin"] }
+      ]
+    }
+  }
 }
 ```
 
-## Supported Providers
+Here every repository's main branch may push, only `myorg/infra` main may repoint `worker-*` pins, and any `myorg/infra` ref may run GC.
 
-| Provider | Issuer URL |
-|----------|------------|
-| GitHub Actions | `https://token.actions.githubusercontent.com` |
-| GitLab CI | `https://gitlab.com` (or self-hosted URL) |
-| Google Cloud | `https://accounts.google.com` |
+## Reserved pins
 
-## CI/CD Integration
+Normally any `write` token can create or repoint any pin. `pins` on a rule (or provider) lists glob patterns of pin names that are reserved: only tokens matching that rule, or an admin (static token, mTLS, `admin` scope), may write them. Everyone else gets `403`. Pins matching no pattern are unaffected. A rule with `pins` must grant `write` or `admin`. See [Pinning](Pinning).
 
-- **[GitHub Actions](GitHub-Actions)** - Complete workflow example
-- **[GitLab CI](GitLab-CI)** - Complete pipeline example
+## Field reference
+
+| Field | Required | Description |
+|-------|----------|-------------|
+| `issuer` | yes¹ | Issuer URL; used for discovery and matched against `iss` |
+| `audience` | yes | Expected `aud` claim, usually the niks3 URL |
+| `bound_claims` | no | Map of claim → allowed glob patterns |
+| `bound_subject` | no | Allowed glob patterns for `sub` |
+| `scopes` | no | Scopes granted on match, default `["write"]` |
+| `pins` | no | Pin name patterns reserved for this provider |
+| `rules` | no | List of `{bound_claims, bound_subject, scopes, pins}`; excludes the four fields above |
+| `jwks_url` | no | Fetch signing keys here and skip discovery |
+| `ca_file` | no | PEM CA bundle for discovery/JWKS behind a private CA (see [Kubernetes](Kubernetes)) |
+| `bearer_token_file` | no | Token sent when fetching discovery/JWKS |
+
+¹ May be omitted when `bearer_token_file` is set; the issuer is then read from that token's `iss` claim.
+
+## NixOS module
+
+```nix
+services.niks3.oidc.providers.github = {
+  issuer = "https://token.actions.githubusercontent.com";
+  audience = "https://niks3.example.com";
+  boundClaims.repository_owner = [ "myorg" ];
+  boundSubject = [ "repo:myorg/*:*" ];
+  # scopes = [ "write" ];
+  # pins = [ "release-*" ];
+  # or instead: rules = [ { boundSubject = [ ... ]; scopes = [ ... ]; pins = [ ... ]; } ];
+};
+```
+
+## Issuers
+
+| Provider | Issuer URL | Guide |
+|----------|------------|-------|
+| GitHub Actions | `https://token.actions.githubusercontent.com` | [GitHub Actions](GitHub-Actions) |
+| GitLab CI | `https://gitlab.com` or your instance URL | [GitLab CI](GitLab-CI) |
+| Kubernetes | cluster issuer | [Kubernetes](Kubernetes) |
+| Google Cloud | `https://accounts.google.com` | |

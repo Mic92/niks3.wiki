@@ -156,6 +156,10 @@ Pin development tool closures:
 niks3 push --pin devshell $(nix build .#devShells.x86_64-linux.default --print-out-paths)
 ```
 
+## Restricting Who Can Move a Pin
+
+By default any token with the `write` scope can create or repoint any pin. If machines deploy from a pin, reserve its name for the CI job that should publish it via the `pins` option of an [OIDC](OIDC) rule; other write tokens then get `403` for that name. Deleting a pin always requires `admin`.
+
 ## Pin Name Requirements
 
 - Alphanumeric characters, dashes (`-`), underscores (`_`), and dots (`.`)
