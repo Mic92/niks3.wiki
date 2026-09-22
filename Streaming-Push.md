@@ -9,6 +9,16 @@ one JSON line per path to stdout:
 {"path":"/nix/store/…","status":"error","message":"…"}
 ```
 
+When the server has signing keys, an `ok` line also carries the signatures
+it made for the path, so a producer can add them to its own store:
+
+```
+{"path":"/nix/store/…","status":"ok","signatures":["cache-1:…"]}
+```
+
+The field is left out for paths the cache already had and when the server
+does not sign.
+
 A line that is itself JSON is a request and is pushed as one unit, all or
 nothing, with its `id` echoed in every result. `claim_token` is optional
 and ties the push to a [build claim](Build-Claims):
