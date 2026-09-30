@@ -79,7 +79,7 @@ Generate the secrets locally and add them to your sops-encrypted secrets file:
 
 ```bash
 # Generate API token
-openssl rand -base64 32
+openssl rand -base64 36
 
 # Generate signing key
 nix key generate-secret --key-name my-cache-1
