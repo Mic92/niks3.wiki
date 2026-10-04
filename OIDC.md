@@ -16,7 +16,7 @@ The static API token keeps working and always has all scopes.
 | `write` | Uploading, creating/moving pins, listing pins   |
 | `admin` | Garbage collection, deleting pins, closure cleanup |
 
-`write` and `admin` imply `read`. The read proxy is public until some provider grants `read`; from then on it requires authentication.
+`write` and `admin` imply `read`. The read proxy is public until some provider grants `read`; from then on it requires authentication. Nix presents the token as the password of HTTP Basic auth, see [Gated reads](Private-S3-Buckets#gated-reads).
 
 ## Minimal configuration
 

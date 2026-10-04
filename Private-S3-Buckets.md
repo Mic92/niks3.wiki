@@ -57,6 +57,22 @@ nix build --substituters 'https://my-niks3-server.example.com' \
           nixpkgs#hello
 ```
 
+## Gated reads
+
+Once an [OIDC](OIDC) provider grants the `read` scope, the proxy requires a
+token. Nix cannot send a bearer token, but it sends the credentials from a
+netrc file as HTTP Basic auth. niks3 takes the Basic auth password as the
+token and ignores the user name:
+
+```
+# /etc/nix/netrc, or the file named by `netrc-file` in nix.conf
+machine my-niks3-server.example.com
+login nix
+password <token>
+```
+
+The token can be the static API token or an OIDC token with the `read` scope.
+
 ## How it works
 
 The server proxies `GET` and `HEAD` requests for known Nix binary cache objects (narinfo, NAR, build logs, realisations, etc.) by fetching them from S3 and streaming them to the client. Write operations continue through the existing presigned-URL flow and are unaffected.

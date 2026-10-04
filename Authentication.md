@@ -104,7 +104,9 @@ See [mTLS](mTLS).
 
 ## Server side
 
-The server validates incoming bearer tokens against its API token
+The server takes the token from the `Authorization: Bearer` header, or from the
+password of HTTP Basic auth, which is how Nix sends netrc credentials. It checks
+the token against its API token
 (`--api-token-path`), its OIDC providers (`--oidc-config`), or accepts
 verified mTLS client certs via `--mtls-proxy-header`. See [OIDC](OIDC)
 and [mTLS](mTLS).
