@@ -9,7 +9,7 @@ Welcome to the niks3 documentation wiki!
 - **[Auto-Upload](Auto-Upload)** - Automatic uploads via post-build-hook with persistent queue
 - **[Pinning](Pinning)** - Create named references to protect store paths from garbage collection
 - **[Streaming Push](Streaming-Push)** - `niks3 push --stdin` for long-running producers
-- **[Build Claims](Build-Claims)** - Build deduplication for several builders sharing the cache
+- **[Scheduler Lock](Scheduler-Lock)** - Electing the nix-grpc-store build farm scheduler
 - **[OIDC](OIDC)** - OIDC authentication for CI/CD systems
 - **[mTLS](mTLS)** - Client certificate authentication via reverse proxy
 - **[GitHub Actions](GitHub-Actions)** - Using niks3 with GitHub Actions

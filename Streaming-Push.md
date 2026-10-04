@@ -20,11 +20,10 @@ The field is left out for paths the cache already had and when the server
 does not sign.
 
 A line that is itself JSON is a request and is pushed as one unit, all or
-nothing, with its `id` echoed in every result. `claim_token` is optional
-and ties the push to a [build claim](Build-Claims):
+nothing, with its `id` echoed in every result:
 
 ```
-{"id":7,"paths":["/nix/store/…-foo","/nix/store/…-foo-dev"],"claim_token":42}
+{"id":7,"paths":["/nix/store/…-foo","/nix/store/…-foo-dev"]}
 ```
 
 Closures the cache already has are skipped without walking them locally
