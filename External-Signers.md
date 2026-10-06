@@ -1,20 +1,20 @@
 # External signers
 
-Keep the narinfo signing key in OpenBao, Vault or an HSM. The niks3 server asks a signing program to sign, so the private key never reaches the server.
+Keep the narinfo signing key in OpenBao, Vault or an HSM. The niks3 server starts a signing program and sends it the data to sign, so the private key never reaches the server.
 
 You need:
 
 - An Ed25519 key. Nix accepts no other type.
-- A signing program. This repository has two:
+- A signing program. The niks3 repository includes two examples:
 
-| Program | Key store | Where it runs |
+| Program | Key store | Availability |
 | --- | --- | --- |
-| [`niks3-openbao-signer`](https://github.com/Mic92/niks3/tree/main/cmd/niks3-openbao-signer) | OpenBao or Vault transit | Ships in the niks3 image |
-| [`niks3-pkcs11-signer`](https://github.com/Mic92/niks3/tree/main/cmd/niks3-pkcs11-signer) | PKCS#11 token (HSM, SoftHSM) | You build it. It needs cgo and your vendor's library |
+| [`niks3-openbao-signer`](https://github.com/Mic92/niks3/tree/main/cmd/niks3-openbao-signer) | OpenBao or Vault transit | Included in the niks3 image |
+| [`niks3-pkcs11-signer`](https://github.com/Mic92/niks3/tree/main/cmd/niks3-pkcs11-signer) | PKCS#11 token (HSM, SoftHSM) | Build it yourself. Needs cgo and your vendor's PKCS#11 library |
 
 ## Configure the server
 
-Set both options. The server rejects one without the other.
+Set both options. The server refuses to start with only one of them.
 
 | Flag | Environment variable | Value |
 | --- | --- | --- |
@@ -23,7 +23,7 @@ Set both options. The server rejects one without the other.
 
 The server starts the program without arguments. Pass settings through environment variables or a wrapper script.
 
-You can use `--sign-key-path` at the same time. Each narinfo then gets one signature per signer.
+You can combine an external signer with `--sign-key-path`. Each narinfo then carries one signature per signer.
 
 ## Sign with OpenBao
 
@@ -37,28 +37,32 @@ You can use `--sign-key-path` at the same time. Each narinfo then gets one signa
    EOF
    ```
 
-   To reuse an existing Nix key, import it with `bao transit import` as a PKCS#8 file.
+   To use an existing Nix key instead, wrap it in PKCS#8 and import it with `bao transit import`.
 
-2. Create a token with that policy and save it to a file.
+2. Create a token with that policy and save it to a file:
 
-3. Build the public key. Read `keys.1.public_key` from `bao read transit/keys/niks3` and prefix it with a name:
+   ```console
+   bao token create -policy=niks3-signer -field=token > token
+   ```
+
+3. Assemble the public key. Take `public_key` of key version 1 from `bao read transit/keys/niks3` and prefix it with a name of your choice:
 
    ```text
    cache.example.com-1:<public_key>
    ```
 
-4. Run the signer with these settings:
+4. Configure the signer with flags or environment variables:
 
    | Flag | Environment variable | Value |
    | --- | --- | --- |
    | `-addr` | `NIKS3_OPENBAO_ADDR` | OpenBao address |
-   | `-token-file` | `NIKS3_OPENBAO_TOKEN_FILE` | Token file. The signer rereads it on every request, so an agent can renew it |
+   | `-token-file` | `NIKS3_OPENBAO_TOKEN_FILE` | Token file. The signer reads it on every request, so a renewing agent can replace it |
    | `-key` | `NIKS3_OPENBAO_KEY` | Transit key name |
    | `-signature-name` | `NIKS3_OPENBAO_SIGNATURE_NAME` | Name from step 3 |
 
 ## Sign with a PKCS#11 token
 
-The token must support `CKM_EDDSA`. SoftHSM 2.7 does. Check your hardware's datasheet.
+Your token must support the `CKM_EDDSA` mechanism. SoftHSM 2.7 does. For hardware, check the vendor documentation.
 
 1. Create the key pair on the token:
 
@@ -74,7 +78,7 @@ The token must support `CKM_EDDSA`. SoftHSM 2.7 does. Check your hardware's data
      -key niks3-signing -signature-name cache.example.com-1 -print-public-key
    ```
 
-3. Run the signer with these settings:
+3. Configure the signer with flags or environment variables:
 
    | Flag | Environment variable | Value |
    | --- | --- | --- |
@@ -84,7 +88,7 @@ The token must support `CKM_EDDSA`. SoftHSM 2.7 does. Check your hardware's data
    | `-key` | `NIKS3_PKCS11_KEY` | Key pair label |
    | `-signature-name` | `NIKS3_PKCS11_SIGNATURE_NAME` | Name from step 2 |
 
-If the token fails, the signer exits and the server starts a new one, which logs in again.
+If the token fails, the signer exits. The server then starts a new signer, which logs in again.
 
 ## NixOS
 
@@ -103,15 +107,15 @@ services.niks3 = {
 };
 ```
 
-The [NixOS test](https://github.com/Mic92/niks3/blob/main/nix/checks/nixos-test-external-signer.nix) runs this against an OpenBao server.
+The service user must be able to read the token file. A [NixOS test](https://github.com/Mic92/niks3/blob/main/nix/checks/nixos-test-external-signer.nix) exercises this setup against an OpenBao server.
 
 ## Kubernetes
 
-The server starts the program as a child process, so the program must be inside the niks3 container. A sidecar does not work.
+The server starts the program as a child process, so the program must exist inside the niks3 container. A sidecar container cannot provide it.
 
 ### OpenBao
 
-The image includes `/bin/niks3-openbao-signer`. Store the token in a Secret, or let an agent such as the Vault Agent injector write it to a file.
+The image includes `/bin/niks3-openbao-signer`. Keep the token in a Secret. To renew it automatically, use an agent such as the Vault Agent Injector and point `NIKS3_OPENBAO_TOKEN_FILE` at the file it writes.
 
 ```yaml
 signing:
@@ -129,7 +133,7 @@ Set `signing.program` and `signing.publicKey` together. With a program, `signing
 
 ### HSM
 
-The official image is static and cannot load a vendor library, so build your own. The niks3 binaries are symlinks into `/nix/store`, so copy the store as well.
+The official image is static and cannot load a vendor library, so build your own. The niks3 binaries are symlinks into `/nix/store`, which is why the Dockerfile copies the store too.
 
 1. Build an image with the signer and your vendor's PKCS#11 library:
 
@@ -175,16 +179,16 @@ The official image is static and cannot load a vendor library, so build your own
      - { name: NIKS3_PKCS11_SIGNATURE_NAME, value: cache.example.com-1 }
    ```
 
-Limits:
+Limitations:
 
 - The chart mounts only `signing.existingSecret`. Put static HSM client configuration in your image.
-- USB tokens need the device passed into the pod.
+- USB tokens need the device passed into the pod. The chart has no option for this.
 
 ### SoftHSM
 
-SoftHSM is a software token. Use it to try the setup without hardware. The image below contains the key, so do not use it in production.
+SoftHSM is a software token. Use it to try the setup without hardware. The image below contains the private key and the PIN. Use it for testing only.
 
-1. Build the image. It creates the token and an Ed25519 key during the build:
+1. Create a `Dockerfile` that builds the token and an Ed25519 key into the image:
 
    ```dockerfile
    FROM golang:1 AS build
@@ -216,6 +220,8 @@ SoftHSM is a software token. Use it to try the setup without hardware. The image
    COPY --from=softhsm /softhsm2.conf /etc/softhsm2.conf
    ENTRYPOINT ["/bin/niks3-server"]
    ```
+
+   Build it with `docker build -t niks3-softhsm .` and make the image available to your cluster.
 
 2. Print the public key:
 
@@ -253,7 +259,7 @@ SoftHSM is a software token. Use it to try the setup without hardware. The image
 
 ## Write your own signer
 
-The server starts the program once and keeps it running. It sends one JSON line per request on stdin and reads one JSON line per response from stdout. Requests are sequential.
+The server starts the program once and keeps it running. It sends one request at a time as a JSON line on stdin and reads the response as a JSON line from stdout.
 
 ```json
 {"id":1,"fingerprints":{"object-key":"base64-fingerprint"}}
@@ -261,12 +267,12 @@ The server starts the program once and keeps it running. It sends one JSON line 
 {"id":1,"error":"message"}
 ```
 
-- Reply with the request's `id`. Sign every key you received.
+- Echo the request's `id`. Sign every entry in `fingerprints`.
 - Base64-decode each fingerprint and sign the bytes with plain Ed25519. Do not hash them first.
 - `name` must match the name in `--sign-public-key`.
-- `error` fails the request. The program keeps running.
+- Reply with `error` to fail the request. The program keeps running.
 - Write diagnostics to stderr.
 
-The server checks every signature against the public key. If the program exits or sends a bad response, the server kills it and its process group, then starts a new one on the next request. If a program that died while idle receives a request, the server retries once on a new process.
+The server verifies every signature against the public key. If the program exits or sends a bad response, the server kills it and its process group, then starts a new one on the next request. If the program died while idle, the server retries the request once on a new process.
 
-The [OpenBao signer](https://github.com/Mic92/niks3/blob/main/cmd/niks3-openbao-signer/main.go) is one file and uses only the standard library. Start from it.
+The [OpenBao signer](https://github.com/Mic92/niks3/blob/main/cmd/niks3-openbao-signer/main.go) is a single file that uses only the standard library, which makes it a good starting point.
