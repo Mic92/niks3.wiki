@@ -15,6 +15,7 @@ Welcome to the niks3 documentation wiki!
 - **[GitHub Actions](GitHub-Actions)** - Using niks3 with GitHub Actions
 - **[GitLab CI](GitLab-CI)** - Using niks3 with GitLab CI
 - **[Kubernetes](Kubernetes)** - Helm chart, Postgres/S3 wiring, pushing from pods via service account tokens
+- **[External Signers](External-Signers)** - Keep the signing key in OpenBao, Vault or an HSM instead of a key file
 - **[Private S3 Buckets](Private-S3-Buckets)** - Built-in read proxy for serving a private S3 bucket
 - **[Monitoring](Monitoring)** - Prometheus metrics exposed at `/metrics`
 - **[S3 Provider Comparison](S3-Provider-Comparison)** - Detailed pricing and performance comparison of S3-compatible providers

@@ -38,6 +38,8 @@ ingress:
 ```
 
 `helm show values oci://ghcr.io/mic92/charts/niks3` lists everything else.
+
+To sign with OpenBao or an HSM instead of a key file, see [External Signers](External-Signers).
 On OpenShift set `podSecurityContext.runAsUser: null` and `runAsGroup: null` so the SCC can assign a UID.
 
 ## Postgres
