@@ -115,19 +115,51 @@ The server starts the program as a child process, so the program must exist insi
 
 ### OpenBao
 
-The image includes `/bin/niks3-openbao-signer`. Keep the token in a Secret. To renew it automatically, use an agent such as the Vault Agent Injector and point `NIKS3_OPENBAO_TOKEN_FILE` at the file it writes.
+The image includes `/bin/niks3-openbao-signer`. Use the OpenBao Agent Injector to give it a token. The injector logs in with the pod's service account and keeps a fresh token in a file, so you do not store a long-lived token anywhere.
 
-```yaml
-signing:
-  existingSecret: niks3-bao   # key `token`, mounted at /secrets/signing
-  program: /bin/niks3-openbao-signer
-  publicKey: cache.example.com-1:...
-extraEnv:
-  - { name: NIKS3_OPENBAO_ADDR, value: "https://bao.example.com:8200" }
-  - { name: NIKS3_OPENBAO_TOKEN_FILE, value: /secrets/signing/token }
-  - { name: NIKS3_OPENBAO_KEY, value: niks3 }
-  - { name: NIKS3_OPENBAO_SIGNATURE_NAME, value: cache.example.com-1 }
-```
+1. Install OpenBao with the injector enabled. The chart ships the upstream `vault-k8s` injector, so the annotations start with `vault.hashicorp.com/`:
+
+   ```console
+   helm install openbao openbao/openbao -n openbao --create-namespace --set injector.enabled=true
+   ```
+
+2. Enable the Kubernetes auth method and bind a role to the niks3 service account. The service account is named after the Helm release:
+
+   ```console
+   bao auth enable kubernetes
+   bao write auth/kubernetes/config kubernetes_host=https://kubernetes.default.svc
+   bao write auth/kubernetes/role/niks3 \
+     bound_service_account_names=niks3 \
+     bound_service_account_namespaces=niks3 \
+     policies=niks3-signer ttl=1h
+   ```
+
+   `niks3-signer` is the policy from [Sign with OpenBao](#sign-with-openbao).
+
+3. Install the chart:
+
+   ```yaml
+   serviceAccount:
+     automountToken: true   # the injector needs the service account token
+   signing:
+     program: /bin/niks3-openbao-signer
+     publicKey: cache.example.com-1:...
+   podAnnotations:
+     vault.hashicorp.com/agent-inject: "true"
+     vault.hashicorp.com/role: niks3
+     vault.hashicorp.com/agent-inject-token: "true"
+     vault.hashicorp.com/agent-run-as-user: "65534"
+     vault.hashicorp.com/agent-run-as-group: "65534"
+   extraEnv:
+     - { name: NIKS3_OPENBAO_ADDR, value: "http://openbao.openbao.svc:8200" }
+     - { name: NIKS3_OPENBAO_TOKEN_FILE, value: /vault/secrets/token }
+     - { name: NIKS3_OPENBAO_KEY, value: niks3 }
+     - { name: NIKS3_OPENBAO_SIGNATURE_NAME, value: cache.example.com-1 }
+   ```
+
+The injector adds a sidecar that renews the token and logs in again when it expires. The signer reads the token file on every request, so it always uses the current token.
+
+The agent runs as user and group 65534 so that niks3 can read the token file. If you change `securityContext.runAsUser` in the chart, change the annotations to match.
 
 Set `signing.program` and `signing.publicKey` together. With a program, `signing.keys` is optional.
 
