@@ -129,16 +129,26 @@ Set `signing.program` and `signing.publicKey` together. With a program, `signing
 
 ### HSM
 
-The official image is static and cannot load a vendor library. Build your own image from it:
+The official image is static and cannot load a vendor library. Build your own image from it. The niks3 binaries are symlinks into `/nix/store`, so copy the store as well:
 
 ```dockerfile
+FROM golang:1 AS build
+# cmd/niks3-pkcs11-signer from the niks3 repository
+COPY niks3-pkcs11-signer /src
+WORKDIR /src
+RUN go build -o /niks3-pkcs11-signer .
+
 FROM ghcr.io/mic92/niks3:latest AS niks3
-FROM debian:stable-slim
+
+FROM gcr.io/distroless/cc
+COPY --from=niks3 /nix/store /nix/store
 COPY --from=niks3 /bin/niks3-server /bin/niks3 /bin/
-COPY niks3-pkcs11-signer /bin/
+COPY --from=build /niks3-pkcs11-signer /bin/
 COPY vendor-pkcs11.so /usr/lib/
 ENTRYPOINT ["/bin/niks3-server"]
 ```
+
+`distroless/cc` provides glibc and CA certificates. If your vendor library needs more shared libraries, copy them in too and set `LD_LIBRARY_PATH` through `extraEnv`.
 
 Then point the chart at it and store the PIN in a Secret:
 
