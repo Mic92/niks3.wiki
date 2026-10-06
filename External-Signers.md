@@ -129,48 +129,127 @@ Set `signing.program` and `signing.publicKey` together. With a program, `signing
 
 ### HSM
 
-The official image is static and cannot load a vendor library. Build your own image from it. The niks3 binaries are symlinks into `/nix/store`, so copy the store as well:
+The official image is static and cannot load a vendor library, so build your own. The niks3 binaries are symlinks into `/nix/store`, so copy the store as well.
 
-```dockerfile
-FROM golang:1 AS build
-# cmd/niks3-pkcs11-signer from the niks3 repository
-COPY niks3-pkcs11-signer /src
-WORKDIR /src
-RUN go build -o /niks3-pkcs11-signer .
+1. Build an image with the signer and your vendor's PKCS#11 library:
 
-FROM ghcr.io/mic92/niks3:latest AS niks3
+   ```dockerfile
+   FROM golang:1 AS build
+   # cmd/niks3-pkcs11-signer from the niks3 repository
+   COPY niks3-pkcs11-signer /src
+   WORKDIR /src
+   RUN go build -o /niks3-pkcs11-signer .
 
-FROM gcr.io/distroless/cc
-COPY --from=niks3 /nix/store /nix/store
-COPY --from=niks3 /bin/niks3-server /bin/niks3 /bin/
-COPY --from=build /niks3-pkcs11-signer /bin/
-COPY vendor-pkcs11.so /usr/lib/
-ENTRYPOINT ["/bin/niks3-server"]
-```
+   FROM ghcr.io/mic92/niks3:latest AS niks3
 
-`distroless/cc` provides glibc and CA certificates. If your vendor library needs more shared libraries, copy them in too and set `LD_LIBRARY_PATH` through `extraEnv`.
+   FROM gcr.io/distroless/cc
+   COPY --from=niks3 /nix/store /nix/store
+   COPY --from=niks3 /bin/niks3-server /bin/niks3 /bin/
+   COPY --from=build /niks3-pkcs11-signer /bin/
+   COPY vendor-pkcs11.so /usr/lib/
+   ENTRYPOINT ["/bin/niks3-server"]
+   ```
 
-Then point the chart at it and store the PIN in a Secret:
+   `distroless/cc` provides glibc and CA certificates. If the vendor library needs more shared libraries, copy them in and set `LD_LIBRARY_PATH` in `extraEnv`.
 
-```yaml
-image:
-  repository: registry.example.com/niks3-hsm
-signing:
-  existingSecret: niks3-hsm-pin   # key `pin`
-  program: /bin/niks3-pkcs11-signer
-  publicKey: cache.example.com-1:...
-extraEnv:
-  - { name: NIKS3_PKCS11_MODULE, value: /usr/lib/vendor-pkcs11.so }
-  - { name: NIKS3_PKCS11_TOKEN, value: my-token }
-  - { name: NIKS3_PKCS11_PIN_FILE, value: /secrets/signing/pin }
-  - { name: NIKS3_PKCS11_KEY, value: niks3-signing }
-  - { name: NIKS3_PKCS11_SIGNATURE_NAME, value: cache.example.com-1 }
-```
+2. Store the PIN in a Secret:
+
+   ```console
+   kubectl -n niks3 create secret generic niks3-hsm-pin --from-file=pin=./pin
+   ```
+
+3. Point the chart at the image:
+
+   ```yaml
+   image:
+     repository: registry.example.com/niks3-hsm
+   signing:
+     existingSecret: niks3-hsm-pin   # key `pin`
+     program: /bin/niks3-pkcs11-signer
+     publicKey: cache.example.com-1:...
+   extraEnv:
+     - { name: NIKS3_PKCS11_MODULE, value: /usr/lib/vendor-pkcs11.so }
+     - { name: NIKS3_PKCS11_TOKEN, value: my-token }
+     - { name: NIKS3_PKCS11_PIN_FILE, value: /secrets/signing/pin }
+     - { name: NIKS3_PKCS11_KEY, value: niks3-signing }
+     - { name: NIKS3_PKCS11_SIGNATURE_NAME, value: cache.example.com-1 }
+   ```
 
 Limits:
 
 - The chart mounts only `signing.existingSecret`. Put static HSM client configuration in your image.
 - USB tokens need the device passed into the pod.
+
+### SoftHSM
+
+SoftHSM is a software token. Use it to try the setup without hardware. The image below contains the key, so do not use it in production.
+
+1. Build the image. It creates the token and an Ed25519 key during the build:
+
+   ```dockerfile
+   FROM golang:1 AS build
+   # cmd/niks3-pkcs11-signer from the niks3 repository
+   COPY niks3-pkcs11-signer /src
+   WORKDIR /src
+   RUN go build -o /niks3-pkcs11-signer .
+
+   FROM debian:stable-slim AS softhsm
+   RUN apt-get update && apt-get install -y --no-install-recommends softhsm2 opensc
+   RUN mkdir /tokens /libs \
+    && echo 'directories.tokendir = /tokens' > /softhsm2.conf \
+    && export SOFTHSM2_CONF=/softhsm2.conf \
+    && softhsm2-util --init-token --free --label my-token --pin 1234 --so-pin 1234 \
+    && pkcs11-tool --module /usr/lib/softhsm/libsofthsm2.so --login --pin 1234 \
+         --keypairgen --key-type EC:edwards25519 --label niks3-signing \
+    && chmod -R a+rwX /tokens \
+    && cp -L /usr/lib/softhsm/libsofthsm2.so /libs/ \
+    && cp -L $(ldd /libs/libsofthsm2.so | awk '/libcrypto/ {print $3}') /libs/
+
+   FROM ghcr.io/mic92/niks3:latest AS niks3
+
+   FROM gcr.io/distroless/cc
+   COPY --from=niks3 /nix/store /nix/store
+   COPY --from=niks3 /bin/niks3-server /bin/niks3 /bin/
+   COPY --from=build /niks3-pkcs11-signer /bin/
+   COPY --from=softhsm /libs /usr/lib/softhsm
+   COPY --from=softhsm /tokens /tokens
+   COPY --from=softhsm /softhsm2.conf /etc/softhsm2.conf
+   ENTRYPOINT ["/bin/niks3-server"]
+   ```
+
+2. Print the public key:
+
+   ```console
+   echo 1234 > pin
+   docker run --rm -v $PWD/pin:/pin -e SOFTHSM2_CONF=/etc/softhsm2.conf \
+     --entrypoint /bin/niks3-pkcs11-signer niks3-softhsm \
+     -module /usr/lib/softhsm/libsofthsm2.so -token my-token -pin-file /pin \
+     -key niks3-signing -signature-name cache.example.com-1 -print-public-key
+   ```
+
+3. Store the PIN in a Secret:
+
+   ```console
+   kubectl -n niks3 create secret generic niks3-hsm-pin --from-file=pin=./pin
+   ```
+
+4. Install the chart with the public key from step 2:
+
+   ```yaml
+   image:
+     repository: niks3-softhsm
+   signing:
+     existingSecret: niks3-hsm-pin
+     program: /bin/niks3-pkcs11-signer
+     publicKey: cache.example.com-1:...
+   extraEnv:
+     - { name: NIKS3_PKCS11_MODULE, value: /usr/lib/softhsm/libsofthsm2.so }
+     - { name: NIKS3_PKCS11_TOKEN, value: my-token }
+     - { name: NIKS3_PKCS11_PIN_FILE, value: /secrets/signing/pin }
+     - { name: NIKS3_PKCS11_KEY, value: niks3-signing }
+     - { name: NIKS3_PKCS11_SIGNATURE_NAME, value: cache.example.com-1 }
+     - { name: SOFTHSM2_CONF, value: /etc/softhsm2.conf }
+   ```
 
 ## Write your own signer
 
