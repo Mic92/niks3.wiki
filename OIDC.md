@@ -8,6 +8,8 @@ niks3-server --api-token-path /path/to/token --oidc-config /path/to/oidc.json
 
 The static API token keeps working and always has all scopes.
 
+People can use OIDC too, by signing in to an identity provider such as Authelia or Keycloak with the device flow. See [interactive login](Authentication#example-interactive-login-with-the-oidc-device-flow).
+
 ## Scopes
 
 | Scope   | Allows                                          |

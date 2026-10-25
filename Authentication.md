@@ -88,6 +88,106 @@ niks3-hook serve --server-url https://cache.example.com \
 The daemon refreshes the token before each batch when needed; large closures
 that take longer than 5 minutes to upload no longer fail with 401.
 
+### Example: interactive login with the OIDC device flow
+
+People can sign in through their identity provider (Authelia, Authentik,
+Keycloak, Zitadel, Dex, …) with [kubelogin], a generic OIDC client. It runs the
+device flow, prints a link and code on stderr, and keeps and refreshes the
+tokens in the OS keyring. This also works over SSH, with the approval in a
+browser on another machine.
+
+```nix
+# niks3-oidc-token.nix
+{
+  lib,
+  writeShellApplication,
+  kubelogin-oidc,
+  jq,
+  issuer,
+  clientId,
+  # offline_access gets a refresh token, so the user approves the login once.
+  extraScopes ? [ "offline_access" ],
+  # "disk" on machines without a keyring.
+  tokenCacheStorage ? "keyring",
+}:
+writeShellApplication {
+  name = "niks3-oidc-token";
+  runtimeInputs = [
+    kubelogin-oidc
+    jq
+  ];
+  text = ''
+    kubectl-oidc_login get-token \
+      --oidc-issuer-url=${lib.escapeShellArg issuer} \
+      --oidc-client-id=${lib.escapeShellArg clientId} \
+      ${lib.concatMapStringsSep " " (s: "--oidc-extra-scope=${lib.escapeShellArg s}") extraScopes} \
+      --grant-type=device-code \
+      --token-cache-storage=${lib.escapeShellArg tokenCacheStorage} |
+      jq '{token: .status.token, expires_at: .status.expirationTimestamp}'
+  '';
+}
+```
+
+```nix
+environment.systemPackages = [
+  (pkgs.callPackage ./niks3-oidc-token.nix {
+    issuer = "https://auth.example.com";
+    clientId = "niks3-cli";
+    extraScopes = [ "offline_access" "groups" ];
+  })
+];
+```
+
+```bash
+niks3 push --server-url https://cache.example.com \
+           --auth-token-script niks3-oidc-token ./result
+```
+
+The token is the ID token, so on the server set the provider's `audience`
+to the client ID and restrict access with `bound_claims` (see [OIDC](OIDC)):
+
+```json
+{
+  "providers": {
+    "authelia": {
+      "issuer": "https://auth.example.com",
+      "audience": "niks3-cli",
+      "bound_claims": { "groups": ["nix"] },
+      "scopes": ["read", "write"]
+    }
+  }
+}
+```
+
+Register `niks3-cli` as a public client that allows the device code and
+refresh token grants. With Authelia (4.39 or later):
+
+```yaml
+identity_providers:
+  oidc:
+    claims_policies:
+      niks3:
+        id_token: [groups]
+    clients:
+      - client_id: niks3-cli
+        client_name: niks3
+        public: true
+        token_endpoint_auth_method: none
+        authorization_policy: one_factor
+        claims_policy: niks3
+        grant_types:
+          - urn:ietf:params:oauth:grant-type:device_code
+          - refresh_token
+        scopes: [openid, profile, email, groups, offline_access]
+```
+
+Authelia leaves `groups` out of the ID token unless a claims policy adds
+it, and kubelogin requests only `openid` unless more scopes are listed. A
+missing `groups` claim shows up in the server log as
+`required claim "groups" not found`.
+
+[kubelogin]: https://github.com/int128/kubelogin
+
 ### Example: HashiCorp Vault
 
 ```bash

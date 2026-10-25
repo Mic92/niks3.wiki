@@ -5,7 +5,7 @@ Welcome to the niks3 documentation wiki!
 ## Documentation
 
 - **[Setup Guide](Setup-Guide)** - Complete setup instructions for niks3
-- **[Authentication](Authentication)** - Client-side token sources: file, script, and OIDC refresh
+- **[Authentication](Authentication)** - Client-side token sources: file, script, OIDC refresh and interactive device login
 - **[Auto-Upload](Auto-Upload)** - Automatic uploads via post-build-hook with persistent queue
 - **[Pinning](Pinning)** - Create named references to protect store paths from garbage collection
 - **[Streaming Push](Streaming-Push)** - `niks3 push --stdin` for long-running producers
