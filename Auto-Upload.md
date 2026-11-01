@@ -38,7 +38,7 @@ flowchart LR
 - **Non-blocking**: The post-build-hook returns as soon as paths are queued — it doesn't wait for the upload to finish.
 - **Deduplicated**: Duplicate paths are silently ignored via primary key constraint.
 - **Backoff on failure**: Upload failures trigger exponential backoff (1s → 2s → ... → 15 min cap), resetting on success. The daemon never exits due to upload errors.
-- **GC-aware**: Paths that were garbage-collected locally between queueing and upload are detected and removed from the queue.
+- **GC-aware**: Paths that were garbage-collected locally between queueing and upload are detected and removed from the queue. Enable `retainPaths` to prevent this instead (see [Retaining queued paths](#retaining-queued-paths)).
 - **Socket activation** (NixOS): systemd starts the daemon on the first build and stops it after an idle timeout, avoiding a permanently running service. On Darwin, launchd keeps the daemon running instead.
 
 Modules are provided for both NixOS and nix-darwin. Both expose the same `services.niks3-auto-upload` options.
@@ -101,12 +101,28 @@ Shared by both modules unless noted.
 | `batchSize` | `50` | Paths per upload batch |
 | `idleExitTimeout` | `60` (NixOS), `0` (Darwin) | Seconds of idle time before the daemon exits (0 to disable) |
 | `maxConcurrentUploads` | `30` | Maximum concurrent NAR uploads |
+| `retainPaths` | `false` | Add a GC root for each queued path until it is uploaded |
 | `verifyS3Integrity` | `false` | Verify S3 objects exist before skipping upload |
 | `debug` | `false` | Enable debug logging |
 | `mtls.enable` | `false` | Enable mTLS client authentication |
 | `mtls.clientCert` | — | Path to client certificate (required if `mtls.enable`) |
 | `mtls.clientKey` | — | Path to client private key (required if `mtls.enable`) |
 | `mtls.caCert` | `null` | CA certificate for server verification (optional) |
+
+## Retaining queued paths
+
+By default a queued path can be garbage-collected before it is uploaded. The daemon then drops it from the queue and it never reaches the cache. Set `retainPaths = true` (or pass `--retain-paths` to `niks3-hook serve`) to prevent this.
+
+The daemon then adds an indirect Nix GC root for every path before it acknowledges the post-build-hook. The root also protects the path's dependencies. It is removed once the path leaves the queue. That happens after a successful upload or when the path is skipped by the size policy. Failed uploads keep their root and are retried.
+
+Roots live next to the queue database in `<db-path>.roots` (`/var/lib/niks3-hook/upload-queue.db.roots` with the modules). On startup the daemon recreates roots for pending entries and removes roots without a queue entry. It refuses to start if the directory contains anything it did not create.
+
+Things to keep in mind:
+
+- There is no size limit. While the server is unreachable, every build stays on disk. Monitor free space.
+- Only output paths are accepted, not derivations or installables.
+- `nix-store` must reach the same store as the builds, normally through the nix-daemon.
+- To turn retention off again: stop producing builds, let the queue drain, stop the daemon, then remove the empty roots directory. The daemon refuses to start without `--retain-paths` while that directory exists.
 
 ## Secrets
 
@@ -278,3 +294,5 @@ sqlite3 /var/lib/niks3-hook/upload-queue.db 'DELETE FROM upload_queue'
 ```
 
 The daemon will pick up new paths normally on the next build.
+
+With `retainPaths`, the roots are cleaned up on the next daemon start because their queue entries are gone.
