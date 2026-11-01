@@ -111,18 +111,9 @@ Shared by both modules unless noted.
 
 ## Retaining queued paths
 
-By default a queued path can be garbage-collected before it is uploaded. The daemon then drops it from the queue and it never reaches the cache. Set `retainPaths = true` (or pass `--retain-paths` to `niks3-hook serve`) to prevent this.
+By default, garbage collection can delete a queued path before it is uploaded. With `retainPaths = true` (`--retain-paths`), the daemon adds a GC root for each queued path and removes it once the path leaves the queue. Roots are stored in `<db-path>.roots`.
 
-The daemon then adds an indirect Nix GC root for every path before it acknowledges the post-build-hook. The root also protects the path's dependencies. It is removed once the path leaves the queue. That happens after a successful upload or when the path is skipped by the size policy. Failed uploads keep their root and are retried.
-
-Roots live next to the queue database in `<db-path>.roots` (`/var/lib/niks3-hook/upload-queue.db.roots` with the modules). On startup the daemon recreates roots for pending entries and removes roots without a queue entry. It refuses to start if the directory contains anything it did not create.
-
-Things to keep in mind:
-
-- There is no size limit. While the server is unreachable, every build stays on disk. Monitor free space.
-- Only output paths are accepted, not derivations or installables.
-- `nix-store` must reach the same store as the builds, normally through the nix-daemon.
-- To turn retention off again: stop producing builds, let the queue drain, stop the daemon, then remove the empty roots directory. The daemon refuses to start without `--retain-paths` while that directory exists.
+Failed uploads keep their roots, so disk usage grows while the server is unreachable.
 
 ## Secrets
 
