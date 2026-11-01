@@ -38,7 +38,7 @@ flowchart LR
 - **Non-blocking**: The post-build-hook returns as soon as paths are queued — it doesn't wait for the upload to finish.
 - **Deduplicated**: Duplicate paths are silently ignored via primary key constraint.
 - **Backoff on failure**: Upload failures trigger exponential backoff (1s → 2s → ... → 15 min cap), resetting on success. The daemon never exits due to upload errors.
-- **GC-aware**: Paths that were garbage-collected locally between queueing and upload are detected and removed from the queue. Enable `retainPaths` to prevent this instead (see [Retaining queued paths](#retaining-queued-paths)).
+- **GC-safe**: Queued paths are kept alive with Nix GC roots until they are uploaded. Failed uploads keep their roots, so disk usage grows while the server is unreachable.
 - **Socket activation** (NixOS): systemd starts the daemon on the first build and stops it after an idle timeout, avoiding a permanently running service. On Darwin, launchd keeps the daemon running instead.
 
 Modules are provided for both NixOS and nix-darwin. Both expose the same `services.niks3-auto-upload` options.
@@ -101,19 +101,12 @@ Shared by both modules unless noted.
 | `batchSize` | `50` | Paths per upload batch |
 | `idleExitTimeout` | `60` (NixOS), `0` (Darwin) | Seconds of idle time before the daemon exits (0 to disable) |
 | `maxConcurrentUploads` | `30` | Maximum concurrent NAR uploads |
-| `retainPaths` | `false` | Add a GC root for each queued path until it is uploaded |
 | `verifyS3Integrity` | `false` | Verify S3 objects exist before skipping upload |
 | `debug` | `false` | Enable debug logging |
 | `mtls.enable` | `false` | Enable mTLS client authentication |
 | `mtls.clientCert` | — | Path to client certificate (required if `mtls.enable`) |
 | `mtls.clientKey` | — | Path to client private key (required if `mtls.enable`) |
 | `mtls.caCert` | `null` | CA certificate for server verification (optional) |
-
-## Retaining queued paths
-
-By default, garbage collection can delete a queued path before it is uploaded. With `retainPaths = true` (`--retain-paths`), the daemon adds a GC root for each queued path and removes it once the path leaves the queue. Roots are stored in `<db-path>.roots`.
-
-Failed uploads keep their roots, so disk usage grows while the server is unreachable.
 
 ## Secrets
 
@@ -286,4 +279,4 @@ sqlite3 /var/lib/niks3-hook/upload-queue.db 'DELETE FROM upload_queue'
 
 The daemon will pick up new paths normally on the next build.
 
-With `retainPaths`, the roots are cleaned up on the next daemon start because their queue entries are gone.
+The GC roots of the discarded paths are removed on the next daemon start.
