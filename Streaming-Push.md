@@ -19,6 +19,13 @@ it made for the path, so a producer can add them to its own store:
 The field is left out for paths the cache already had and when the server
 does not sign.
 
+A path whose NAR is larger than the server's limit (`--max-nar-size`) is
+left out of the cache. Its line is still `ok` and says why:
+
+```
+{"path":"/nix/store/…","status":"ok","message":"…","skipped":"max-nar-size"}
+```
+
 A line that is itself JSON is a request and is pushed as one unit, all or
 nothing, with its `id` echoed in every result:
 
@@ -27,4 +34,4 @@ nothing, with its `id` echoed in every result:
 ```
 
 Closures the cache already has are skipped without walking them locally
-(`POST /api/objects/present`).
+(`POST /api/closures/exists`).
