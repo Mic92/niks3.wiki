@@ -26,6 +26,18 @@ left out of the cache. Its line is still `ok` and says why:
 {"path":"/nix/store/…","status":"ok","message":"…","skipped":"max-nar-size"}
 ```
 
+Two producers can build the same derivation and get different results.
+The cache serves the build that was signed first. The push of the other
+build gets an `ok` line that names the NAR hash the cache serves:
+
+```
+{"path":"/nix/store/…","status":"ok","other_build":"sha256:…"}
+```
+
+The pushed build is then missing from the cache, and the line has no
+`signatures`. A path the cache already had when the push started gets a
+plain `ok` line, whichever build it holds.
+
 A line that is itself JSON is a request and is pushed as one unit, all or
 nothing, with its `id` echoed in every result:
 
