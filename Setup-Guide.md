@@ -261,7 +261,7 @@ Statistics explained:
 
 ### Grace Period
 
-The grace period (default: same as `--failed-uploads-older-than`) prevents race conditions during concurrent uploads. Objects are marked for deletion first, then deleted only after the grace period has elapsed. This ensures that objects from in-flight uploads are not prematurely deleted.
+The grace period (default: same as `--failed-uploads-older-than`) prevents race conditions during concurrent uploads. Objects are marked for deletion first, then deleted only after the grace period has elapsed and a later run has found them unreachable again. An unreachable object therefore survives at least two runs. This ensures that objects from in-flight uploads are not prematurely deleted.
 
 ### Force Mode (Dangerous)
 
@@ -270,7 +270,7 @@ The grace period (default: same as `--failed-uploads-older-than`) prevents race 
 niks3 gc --older-than=720h --force
 ```
 
-Force mode bypasses the grace period and deletes objects immediately. **Only use this when no uploads are in progress**, as it may delete objects that are currently being uploaded or referenced.
+Force mode bypasses the grace period: it marks twice in one run and deletes what both marks found unreachable. **Only use this when no uploads are in progress**, as it may delete objects that are currently being uploaded or referenced.
 
 ### Automatic Garbage Collection (NixOS Module)
 

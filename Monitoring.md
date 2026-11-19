@@ -16,8 +16,8 @@ scrape_configs:
 
 | Metric | Type | Labels | Description |
 | --- | --- | --- | --- |
-| `niks3_cache_objects` | gauge | — | Live objects in the cache. |
-| `niks3_cache_logical_bytes` | gauge | — | Uncompressed size of live objects (not the compressed size stored in S3). |
+| `niks3_cache_objects` | gauge | — | Live objects in the cache. Counted again every five minutes, less often on a very large cache. |
+| `niks3_cache_logical_bytes` | gauge | — | Uncompressed size of live objects (not the compressed size stored in S3). Counted together with `niks3_cache_objects`. |
 | `niks3_pending_closures` | gauge | — | Uploads in progress, not yet committed. |
 | `niks3_http_requests_total` | counter | `method`, `route`, `status` | Requests by route and status. |
 | `niks3_http_request_duration_seconds` | histogram | `method`, `route` | Request duration. |
