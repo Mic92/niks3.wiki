@@ -83,6 +83,8 @@ niks3-server \
 | `--mtls-subject-header` | `X-SSL-Client-Dn` | Header carrying the verified cert's subject DN |
 | `--mtls-bound-subject` | (any) | Restrict *write* auth to certs whose subject DN matches this glob; repeatable |
 | `--mtls-bound-subject-read` | (public) | Gate the read proxy behind mTLS for matching cert DNs; repeatable. Empty = public reads |
+| `--mtls-read-pin` | (off) | Let matching certs read only what a pin reaches, as `<subject-glob>=<pin-glob>`; repeatable. See [Pin-scoped reads](#pin-scoped-reads) |
+| `--pin-read-grace` | `1h` | How long the previous target of a pin stays readable after the pin moves |
 
 `--tls-client-ca` and `--mtls-proxy-header` are mutually exclusive.
 
@@ -127,6 +129,44 @@ must not leak which derivations exist.
 The write and read allowlists are independent: a CI runner cert can be
 allowed to push but not browse, or vice versa. Setting `boundSubjectsRead`
 implies `require = true` since every read must present a cert.
+
+### Pin-scoped reads
+
+> **Available since:** the first release after niks3 1.19.0.
+
+A client certificate can be limited to what one [pin](Pinning) reaches.
+A host then fetches its own system closure through the read proxy and nothing else in the cache.
+
+```nix
+services.niks3.nginx.mtls = {
+  enable = true;
+  clientCAFile = "/path/to/ca.pem";
+  boundSubjects = [ "CN=ci" ]; # full access
+  readPins = [ "CN=*=host-{cn}" ]; # CN=web-01 reads pin host-web-01
+};
+services.niks3.readProxy = {
+  enable = true;
+  pinReadGrace = "1h";
+};
+```
+
+Each `readPins` entry is `<subject-glob>=<pin-glob>`, split at the last `=`.
+The subject glob is matched against the certificate's subject DN.
+`{cn}` in the pin glob stands for the certificate's common name.
+`CN=web-*=host-{cn}` lets the certificate `CN=web-01` read the pin `host-web-01`.
+A common name that is not a valid pin name (`[a-zA-Z0-9._-]+`) gets no access.
+
+A certificate that matches `boundSubjects` or `boundSubjectsRead` keeps its full access.
+Any other request that carries a token is judged by the token, so a host can read by certificate and push with a token.
+
+After a pin moves, its previous target stays readable for `pinReadGrace` (default one hour) or until the pin moves again.
+A download in progress finishes and a rollback still works.
+
+Such a client gets 404 for everything outside its pins and 403 on the API.
+It must use the read proxy, since the bucket itself knows nothing about pins.
+
+On the command line the options are `--mtls-read-pin` (repeatable) and `--pin-read-grace` (`NIKS3_PIN_READ_GRACE`).
+`--mtls-read-pin` needs `--mtls-bound-subject`.
 
 ## When to use mTLS vs OIDC
 
