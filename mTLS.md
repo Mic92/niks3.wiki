@@ -132,7 +132,7 @@ implies `require = true` since every read must present a cert.
 
 ### Pin-scoped reads
 
-> **Available since:** the first release after niks3 1.19.0.
+> **Available since:** niks3 1.20.0.
 
 A client certificate can be limited to what one [pin](Pinning) reaches.
 A host then fetches its own system closure through the read proxy and nothing else in the cache.

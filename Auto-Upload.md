@@ -96,7 +96,7 @@ Shared by both modules unless noted.
 | `enable` | `false` | Enable automatic upload |
 | `package` | `niks3-hook` | The niks3-hook package to use |
 | `serverUrl` | — | URL of the niks3 server (required) |
-| `authTokenFile` | — | Path to file containing the auth token (required) |
+| `authTokenFile` | — | Path to file containing the auth token (required; optional on NixOS with `mtls.enable` since 1.20.0) |
 | `socketPath` | `/run/niks3/upload-to-cache.sock` (NixOS), `/var/lib/niks3-hook/upload-to-cache.sock` (Darwin) | Unix socket path |
 | `batchSize` | `50` | Paths per upload batch |
 | `idleExitTimeout` | `60` (NixOS), `0` (Darwin) | Seconds of idle time before the daemon exits (0 to disable) |
@@ -107,6 +107,13 @@ Shared by both modules unless noted.
 | `mtls.clientCert` | — | Path to client certificate (required if `mtls.enable`) |
 | `mtls.clientKey` | — | Path to client private key (required if `mtls.enable`) |
 | `mtls.caCert` | `null` | CA certificate for server verification (optional) |
+
+## Content-addressed derivations
+
+Since niks3 1.20.0 the hook also uploads the realisations of
+[content-addressed derivations](Content-Addressed-Derivations). The modules
+need no extra configuration. The hook reads `$DRV_PATH`, which Nix sets next to
+`$OUT_PATHS`, so a wrapper of your own must pass both on.
 
 ## Secrets
 

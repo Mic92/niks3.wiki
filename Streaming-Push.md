@@ -45,5 +45,10 @@ nothing, with its `id` echoed in every result:
 {"id":7,"paths":["/nix/store/…-foo","/nix/store/…-foo-dev"]}
 ```
 
+A line can also name a derivation as `/nix/store/…-foo.drv^*` to push its outputs
+and [realisations](Content-Addressed-Derivations) (since niks3 1.20.0).
+
+A `message` longer than 4 KiB is cut off.
+
 Closures the cache already has are skipped without walking them locally
 (`POST /api/closures/exists`).

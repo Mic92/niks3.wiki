@@ -94,7 +94,12 @@ Only known Nix binary cache path patterns are proxied — arbitrary bucket conte
 
 ## Adding a caching layer
 
-For high-traffic deployments, add nginx or a CDN in front:
+> **Warning:** do not put a shared cache in front of a proxy with restricted reads
+> ([gated reads](#gated-reads), `boundSubjectsRead` or
+> [pin-scoped reads](mTLS#pin-scoped-reads)). The cache answers without asking
+> niks3, so a client could get objects it may not read.
+
+For high-traffic deployments with public reads, add nginx or a CDN in front:
 
 ```nix
 {

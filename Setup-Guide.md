@@ -192,7 +192,7 @@ The push operation uploads:
 - NAR (compressed with zstd)
 - Signed narinfo
 - Build logs (if available)
-- Realisation info for content-addressed derivations
+- Realisations of [content-addressed derivations](Content-Addressed-Derivations)
 
 If the server sets `--max-nar-size` (`services.niks3.maxNarSize`), the client
 skips any closure containing a store path whose uncompressed NAR exceeds the
@@ -318,6 +318,39 @@ systemctl list-timers niks3-gc.timer
 systemctl start niks3-gc.service
 ```
 
+## Sharing a bucket
+
+> **Available since:** niks3 1.20.0.
+
+By default the cache is at the root of the bucket. With a prefix, one bucket can
+hold several caches or other data:
+
+```nix
+{
+  services.niks3.s3 = {
+    bucket = "my-bucket";
+    prefix = "caches/nix"; # no slash at the start or end
+  };
+}
+```
+
+Outside NixOS use `--s3-prefix`, `NIKS3_S3_PREFIX` or `s3.prefix` in the Helm chart.
+
+- Give every cache its own niks3 server, database and prefix.
+- Clients that read from the bucket over HTTP need the prefix in the URL, for
+  example `https://my-bucket.example.com/caches/nix`. Clients of the
+  [read proxy](Private-S3-Buckets) do not.
+- niks3 does not move existing objects. If you set a prefix on an existing cache,
+  copy its objects under the prefix first.
+
+## Extra server arguments (NixOS)
+
+> **Available since:** niks3 1.20.0.
+
+`services.niks3.extraArgs` is appended to the `niks3-server` command line as is,
+for flags the module has no option for. To take the bucket name from the
+environment of the service, set `s3.bucket = null` and provide `NIKS3_S3_BUCKET`.
+
 ## Provider-Specific Configuration Examples
 
 ### Cloudflare R2
@@ -392,6 +425,7 @@ ghcr.io/mic92/niks3
 | `NIKS3_HTTP_ADDR` | No | Listen address (default: `:5751`) |
 | `NIKS3_S3_ENDPOINT` | Yes | S3 endpoint URL |
 | `NIKS3_S3_BUCKET` | Yes | S3 bucket name |
+| `NIKS3_S3_PREFIX` | No | Keep the cache under this prefix of the bucket, see [Sharing a bucket](#sharing-a-bucket) |
 | `NIKS3_S3_ACCESS_KEY` | Yes | S3 access key |
 | `NIKS3_S3_SECRET_KEY` | Yes | S3 secret key |
 | `NIKS3_S3_REGION` | No | S3 region override (e.g., `auto` for R2) |
